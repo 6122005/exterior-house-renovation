@@ -19,9 +19,47 @@ def make_engine(settings: Settings):
         cursor.close()
 
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     return engine
+
+
+def _columns(engine, table: str) -> set[str]:
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
+    return {row[1] for row in rows}
+
+
+def _add_missing_columns(engine) -> None:
+    """Add Phase 2 columns to a database created in Phase 1."""
+    project_columns = {
+        "scale_feet_per_pixel": "FLOAT",
+        "scale_method": "VARCHAR(32)",
+        "scale_reference_feet": "FLOAT",
+        "scale_reference_pixels": "FLOAT",
+        "scale_points": "JSON",
+        "scale_door_region_id": "VARCHAR(36)",
+        "active_design_id": "VARCHAR(36)",
+    }
+    region_columns = {"manual_value": "FLOAT"}
+    with engine.begin() as connection:
+        existing_projects = _columns(engine, "projects")
+        for name, ddl in project_columns.items():
+            if name not in existing_projects:
+                connection.exec_driver_sql(f"ALTER TABLE projects ADD COLUMN {name} {ddl}")
+        existing_regions = _columns(engine, "regions")
+        for name, ddl in region_columns.items():
+            if name not in existing_regions:
+                connection.exec_driver_sql(f"ALTER TABLE regions ADD COLUMN {name} {ddl}")
 
 
 def make_session_factory(settings: Settings):
     engine = make_engine(settings)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    db = factory()
+    try:
+        from app.services.material_service import seed_materials
+
+        seed_materials(db, settings)
+    finally:
+        db.close()
+    return factory

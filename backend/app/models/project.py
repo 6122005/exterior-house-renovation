@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import DateTime, Float, Integer, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -23,7 +23,20 @@ class Project(Base):
     image_height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     image_revision: Mapped[int] = mapped_column(Integer, default=0)
 
+    # scale = real feet / pixel length of the reference line.
+    scale_feet_per_pixel: Mapped[float | None] = mapped_column(Float, nullable=True)
+    scale_method: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    scale_reference_feet: Mapped[float | None] = mapped_column(Float, nullable=True)
+    scale_reference_pixels: Mapped[float | None] = mapped_column(Float, nullable=True)
+    scale_points: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    scale_door_region_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    active_design_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
     regions: Mapped[list["Region"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+    designs: Mapped[list["Design"]] = relationship(
         back_populates="project",
         cascade="all, delete-orphan",
     )

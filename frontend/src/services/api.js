@@ -84,3 +84,54 @@ export function deleteRegion(projectId, regionId) {
 export function checkHealth() {
   return api.get("/api/health").then((response) => response.data);
 }
+
+export function getMeasurements(projectId) {
+  return api.get(`/api/projects/${projectId}/measurements`).then((response) => response.data);
+}
+
+export function setScale(projectId, payload) {
+  return api.put(`/api/projects/${projectId}/scale`, payload).then((response) => response.data);
+}
+
+export function listMaterials(category) {
+  return api
+    .get("/api/materials", { params: category ? { category } : {} })
+    .then((response) => response.data);
+}
+
+export function updateMaterial(materialId, payload) {
+  return api.put(`/api/materials/${materialId}`, payload).then((response) => response.data);
+}
+
+export function listDesigns(projectId) {
+  return api.get(`/api/projects/${projectId}/designs`).then((response) => response.data);
+}
+
+export function createDesign(projectId, payload) {
+  return api.post(`/api/projects/${projectId}/designs`, payload).then((response) => response.data);
+}
+
+export function activateDesign(projectId, designId) {
+  return api
+    .put(`/api/projects/${projectId}/designs/${designId}/activate`)
+    .then((response) => response.data);
+}
+
+export function saveAssignments(projectId, designId, assignments) {
+  return api
+    .put(`/api/projects/${projectId}/designs/${designId}/assignments`, { assignments })
+    .then((response) => response.data);
+}
+
+export function redesign(projectId, designId) {
+  return api
+    .post(`/api/projects/${projectId}/designs/${designId}/redesign`)
+    .then((response) => response.data);
+}
+
+export async function fetchPreviewObjectUrl(projectId, designId) {
+  const response = await api.get(`/api/projects/${projectId}/designs/${designId}/preview`, {
+    responseType: "blob",
+  });
+  return URL.createObjectURL(response.data);
+}

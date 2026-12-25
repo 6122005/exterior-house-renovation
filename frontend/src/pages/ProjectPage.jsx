@@ -1,45 +1,83 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import MaterialsPanel from "../components/MaterialsPanel.jsx";
 import PhotoUploader from "../components/PhotoUploader.jsx";
+import PreviewPanel from "../components/PreviewPanel.jsx";
 import RegionEditor from "../components/RegionEditor.jsx";
+import ScalePanel from "../components/ScalePanel.jsx";
 import StatusMessage from "../components/StatusMessage.jsx";
 import StepBar from "../components/StepBar.jsx";
 import {
+  activateDesign,
+  createDesign,
   createRegion,
   deleteProject,
   deleteRegion,
   errorMessage,
   fetchImageObjectUrl,
+  fetchPreviewObjectUrl,
+  getMeasurements,
   getProject,
+  listDesigns,
+  listMaterials,
   listRegions,
+  redesign,
   renameProject,
+  saveAssignments,
+  setScale,
+  updateMaterial,
   updateRegion,
   uploadImage,
 } from "../services/api";
+
+function currentStep(project, regions, measurements, designs) {
+  if (!project?.has_image) return 1;
+  if (!regions.length) return 2;
+  if (!measurements?.scale_feet_per_pixel) return 3;
+  if (!designs.some((design) => design.assignments.length)) return 4;
+  return 5;
+}
 
 export default function ProjectPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const [project, setProject] = useState(null);
   const [regions, setRegions] = useState([]);
+  const [measurements, setMeasurements] = useState(null);
+  const [materials, setMaterials] = useState([]);
+  const [designs, setDesigns] = useState([]);
+  const [activeDesignId, setActiveDesignId] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
   const [htmlImage, setHtmlImage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [regionError, setRegionError] = useState("");
+  const [scaleError, setScaleError] = useState("");
+  const [materialError, setMaterialError] = useState("");
+  const [previewError, setPreviewError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
 
+  const activeDesign = designs.find((design) => design.id === activeDesignId) || designs[0];
+
   async function loadProject() {
     const nextProject = await getProject(projectId);
     const nextRegions = nextProject.has_image ? await listRegions(projectId) : [];
+    const nextMeasurements = nextProject.has_image ? await getMeasurements(projectId) : null;
+    const nextDesigns = nextProject.has_image ? await listDesigns(projectId) : [];
+    const nextMaterials = await listMaterials();
     setProject(nextProject);
     setName(nextProject.name);
     setRegions(nextRegions);
+    setMeasurements(nextMeasurements);
+    setDesigns(nextDesigns);
+    setMaterials(nextMaterials);
+    setActiveDesignId(nextProject.active_design_id || nextDesigns[0]?.id || "");
     return nextProject;
   }
 
@@ -94,10 +132,40 @@ export default function ProjectPage() {
     };
   }, [project?.id, project?.has_image, project?.image_revision]);
 
+  useEffect(() => {
+    if (!activeDesign?.has_preview) {
+      setPreviewUrl("");
+      return undefined;
+    }
+    let cancelled = false;
+    let objectUrl = "";
+    fetchPreviewObjectUrl(projectId, activeDesign.id)
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setPreviewUrl(url);
+      })
+      .catch((err) => {
+        if (!cancelled) setPreviewError(errorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [projectId, activeDesign?.id, activeDesign?.preview_revision, activeDesign?.has_preview]);
+
+  async function refreshRegionsAndMeasurements() {
+    setRegions(await listRegions(projectId));
+    setMeasurements(await getMeasurements(projectId));
+  }
+
   async function handleFile(file) {
     if (project.has_image) {
       const message = regions.length
-        ? "Replace this photo? All marked regions on it will be deleted."
+        ? "Replace this photo? Marked regions, scale, designs, and previews on it will be deleted."
         : "Replace this photo with the new one?";
       if (!window.confirm(message)) return;
     }
@@ -111,6 +179,10 @@ export default function ProjectPage() {
       });
       setProject(result.project);
       setRegions([]);
+      setMeasurements(null);
+      setDesigns([]);
+      setActiveDesignId("");
+      setPreviewUrl("");
       const notes = [];
       if (result.resized) {
         notes.push("The original photo was kept. Marking uses a copy whose longest side is 2000 pixels.");
@@ -152,6 +224,7 @@ export default function ProjectPage() {
     try {
       const next = await createRegion(projectId, payload);
       setRegions(next);
+      setMeasurements(await getMeasurements(projectId));
       return next[next.length - 1];
     } catch (err) {
       setRegionError(errorMessage(err));
@@ -166,9 +239,10 @@ export default function ProjectPage() {
     setRegionError("");
     try {
       setRegions(await updateRegion(projectId, regionId, payload));
+      setMeasurements(await getMeasurements(projectId));
     } catch (err) {
       setRegionError(errorMessage(err));
-      setRegions(await listRegions(projectId));
+      await refreshRegionsAndMeasurements();
     } finally {
       setSaving(false);
     }
@@ -179,9 +253,97 @@ export default function ProjectPage() {
     setRegionError("");
     try {
       await deleteRegion(projectId, regionId);
-      setRegions(await listRegions(projectId));
+      await refreshRegionsAndMeasurements();
+      setDesigns(await listDesigns(projectId));
     } catch (err) {
       setRegionError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleScale(payload) {
+    setSaving(true);
+    setScaleError("");
+    try {
+      setMeasurements(await setScale(projectId, payload));
+      setProject(await getProject(projectId));
+      setRegions(await listRegions(projectId));
+    } catch (err) {
+      setScaleError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleManual(regionId, value) {
+    setScaleError("");
+    try {
+      setRegions(await updateRegion(projectId, regionId, { manual_value: value }));
+      setMeasurements(await getMeasurements(projectId));
+    } catch (err) {
+      setScaleError(errorMessage(err));
+    }
+  }
+
+  async function handleSelectDesign(designId) {
+    setActiveDesignId(designId);
+    setMaterialError("");
+    try {
+      await activateDesign(projectId, designId);
+    } catch (err) {
+      setMaterialError(errorMessage(err));
+    }
+  }
+
+  async function handleCreateDesign(designName, copyFromId) {
+    setMaterialError("");
+    try {
+      const created = await createDesign(projectId, {
+        name: designName,
+        copy_from_id: copyFromId || null,
+      });
+      setDesigns(await listDesigns(projectId));
+      setActiveDesignId(created.id);
+    } catch (err) {
+      setMaterialError(errorMessage(err));
+    }
+  }
+
+  async function handleAssign(designId, regionId, materialId) {
+    setMaterialError("");
+    try {
+      const current = designs.find((design) => design.id === designId);
+      const next = (current?.assignments || [])
+        .filter((item) => item.region_id !== regionId)
+        .map((item) => ({ region_id: item.region_id, material_id: item.material_id }));
+      if (materialId) next.push({ region_id: regionId, material_id: materialId });
+      const saved = await saveAssignments(projectId, designId, next);
+      setDesigns((items) => items.map((item) => (item.id === saved.id ? saved : item)));
+      setPreviewUrl("");
+    } catch (err) {
+      setMaterialError(errorMessage(err));
+    }
+  }
+
+  async function handleUpdateMaterial(materialId, payload) {
+    setMaterialError("");
+    try {
+      const updated = await updateMaterial(materialId, payload);
+      setMaterials((items) => items.map((item) => (item.id === updated.id ? updated : item)));
+    } catch (err) {
+      setMaterialError(errorMessage(err));
+    }
+  }
+
+  async function handlePreview(designId) {
+    setSaving(true);
+    setPreviewError("");
+    try {
+      const updated = await redesign(projectId, designId);
+      setDesigns((items) => items.map((item) => (item.id === updated.id ? updated : item)));
+    } catch (err) {
+      setPreviewError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -228,7 +390,7 @@ export default function ProjectPage() {
         </button>
       </div>
 
-      <StepBar current={project.has_image ? 2 : 1} />
+      <StepBar current={currentStep(project, regions, measurements, designs)} />
       <StatusMessage>{error}</StatusMessage>
       <StatusMessage tone="info">{notice}</StatusMessage>
 
@@ -242,17 +404,58 @@ export default function ProjectPage() {
       />
 
       {project.has_image && htmlImage ? (
-        <RegionEditor
-          image={htmlImage}
-          width={project.image_width}
-          height={project.image_height}
-          regions={regions}
-          busy={saving}
-          error={regionError}
-          onCreate={handleCreateRegion}
-          onUpdate={handleUpdateRegion}
-          onDelete={handleDeleteRegion}
-        />
+        <>
+          <RegionEditor
+            image={htmlImage}
+            width={project.image_width}
+            height={project.image_height}
+            regions={regions}
+            busy={saving}
+            error={regionError}
+            onCreate={handleCreateRegion}
+            onUpdate={handleUpdateRegion}
+            onDelete={handleDeleteRegion}
+          />
+          {regions.length > 0 && (
+            <ScalePanel
+              image={htmlImage}
+              width={project.image_width}
+              height={project.image_height}
+              regions={regions}
+              measurements={measurements}
+              busy={saving}
+              error={scaleError}
+              onSaveReference={handleScale}
+              onSaveDoor={handleScale}
+              onManual={handleManual}
+            />
+          )}
+          {regions.length > 0 && (
+            <MaterialsPanel
+              materials={materials}
+              regions={regions}
+              designs={designs}
+              activeDesignId={activeDesign?.id || ""}
+              busy={saving}
+              error={materialError}
+              onCreateDesign={(designName) => handleCreateDesign(designName)}
+              onDuplicateDesign={(designId, designName) => handleCreateDesign(designName, designId)}
+              onSelectDesign={handleSelectDesign}
+              onAssign={handleAssign}
+              onUpdateMaterial={handleUpdateMaterial}
+            />
+          )}
+          {regions.length > 0 && (
+            <PreviewPanel
+              design={activeDesign}
+              beforeUrl={imageUrl}
+              afterUrl={previewUrl}
+              busy={saving}
+              error={previewError}
+              onPreview={handlePreview}
+            />
+          )}
+        </>
       ) : (
         <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-stone-600">
           Upload a photo to start marking walls, windows, doors, and railings.

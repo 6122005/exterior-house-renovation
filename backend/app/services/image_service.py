@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.errors import AppError
-from app.models import Project, Region
+from app.models import Design, Project, Region
+from app.services.measurement_service import clear_scale
 from app.services.project_service import utcnow
 from app.utils.files import project_folder
 
@@ -139,6 +140,9 @@ def save_processed_photo(
     removed = int(removed or 0)
     if removed:
         db.execute(delete(Region).where(Region.project_id == project.id))
+    db.execute(delete(Design).where(Design.project_id == project.id))
+    clear_scale(project)
+    project.active_design_id = None
 
     safe_name = Path(original_filename).name or original_name
     project.original_filename = safe_name[:120]

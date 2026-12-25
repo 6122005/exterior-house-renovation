@@ -18,6 +18,8 @@ class RegionUpdate(BaseModel):
     label: str | None = None
     points: list[PointIn] | None = None
     confirmed: bool | None = None
+    manual_value: float | None = None
+    clear_manual: bool = False
 
 
 class RegionOut(BaseModel):
@@ -31,3 +33,7 @@ class RegionOut(BaseModel):
     confirmed: bool
     sort_order: int
     net_pixels: int | None
+    manual_value: float | None = None
+    measured_value: float | None = None
+    measure_unit: str | None = None
+    measure_source: str | None = None

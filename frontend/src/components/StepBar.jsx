@@ -2,6 +2,9 @@ export default function StepBar({ current }) {
   const steps = [
     { id: 1, label: "Photo" },
     { id: 2, label: "Mark regions" },
+    { id: 3, label: "Scale" },
+    { id: 4, label: "Materials" },
+    { id: 5, label: "Preview" },
   ];
 
   return (

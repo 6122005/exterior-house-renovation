@@ -1,6 +1,6 @@
 # Exterior Planner
 
-Phase 1 of an internship project: create a house project, upload a photo, and mark exterior regions. Measurement, materials, preview, cost, and PDF come in later phases.
+Phase 2 of an internship project: mark a house photo, set a scale, choose demo materials, and preview a redesign. Cost estimate and PDF come in Phase 3.
 
 The full assignment is in `documentation/SPEC.md`.
 
@@ -8,11 +8,16 @@ The full assignment is in `documentation/SPEC.md`.
 
 - Create, list, open, rename, and delete projects
 - Upload a JPG or PNG, with checks for size, brightness, and blur
-- Mark walls, openings, railings, and roof edges on the photo
-- Reload the page and see the same photo and regions
+- Mark walls, openings, railings, and roof edges
+- Set a scale from a reference line, or from a door assumed to be 3 ft wide
+- Override any area or length by hand
+- Choose demo materials, keep more than one design, and preview the redesign
+- Reload the page and see the photo, regions, scale, designs, and preview again
 - One browser cannot open another browser's projects
 
 `X-Client-Id` separates browsers. It is not a login. Clearing browser storage hides the projects saved under that id.
+
+Material rates are demo values in INR, not market quotations.
 
 No AI is used in this phase.
 
@@ -56,7 +61,7 @@ cd backend
 .\.venv\Scripts\python -m pytest -q
 ```
 
-## Phase 1 API
+## API in this phase
 
 - `GET /api/health`
 - `GET /api/projects`, `POST /api/projects`
@@ -65,18 +70,27 @@ cd backend
 - `GET /api/projects/{id}/image?kind=processed` or `kind=original`
 - `GET /api/projects/{id}/regions`, `POST /api/projects/{id}/regions`
 - `PUT /api/projects/{id}/regions/{rid}`, `DELETE /api/projects/{id}/regions/{rid}`
+- `PUT /api/projects/{id}/scale`
+- `GET /api/projects/{id}/measurements`
+- `GET /api/materials`, `PUT /api/materials/{mid}`
+- `GET /api/projects/{id}/designs`, `POST /api/projects/{id}/designs`
+- `PUT /api/projects/{id}/designs/{did}/activate`
+- `PUT /api/projects/{id}/designs/{did}/assignments`
+- `POST /api/projects/{id}/designs/{did}/redesign`
+- `GET /api/projects/{id}/designs/{did}/preview`
 
 Every project request needs the `X-Client-Id` header.
 
-## Photo checks
+## Measurement
 
-Limits live in `backend/app/config.py`:
+`scale = real feet / pixel length`
 
-- JPG or PNG, at most 10 MB
-- At least 640 × 480 pixels
-- Longest side resized to 2000 pixels for marking; the original file is kept
-- Too dark, too bright, or very blurry photos are rejected
+- Area = net mask pixels × scale²
+- Line length = pixel length × scale
+- A manual override replaces the calculated value
+
+Each value is labelled Manual, Reference-based estimate, or Assumption-based estimate.
 
 ## Not in this phase
 
-Scale, materials, redesign preview, cost estimate, PDF, Docker deployment, and optional AI.
+Cost estimate, PDF report, Docker deployment, and optional AI.

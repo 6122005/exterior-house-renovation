@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app.config import Settings, get_settings
 from app.database import make_session_factory
 from app.errors import AppError
-from app.routes import health, images, projects, regions
+from app.routes import designs, health, images, materials, projects, regions, scale
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,7 +17,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Plan an exterior house renovation from one photo. "
             "The X-Client-Id header separates browsers. It is not real authentication."
         ),
-        version="0.1.0",
+        version="0.2.0",
     )
     app.state.settings = settings
     app.state.session_factory = make_session_factory(settings)
@@ -47,6 +47,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects.router)
     app.include_router(images.router)
     app.include_router(regions.router)
+    app.include_router(scale.router)
+    app.include_router(materials.router)
+    app.include_router(designs.router)
     return app
 
 

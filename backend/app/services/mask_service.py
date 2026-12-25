@@ -26,13 +26,8 @@ def rasterize_polygon(width: int, height: int, points) -> np.ndarray:
     return mask
 
 
-def net_pixel_counts(width: int, height: int, regions: list[dict]) -> dict[str, int | None]:
-    """Count paintable pixels for each region.
-
-    Surfaces that overlap share no pixels: the one drawn later (higher
-    sort_order) keeps the overlap. Windows and doors are openings, so their
-    pixels are removed from every surface. Lines are not areas.
-    """
+def surface_masks(width: int, height: int, regions: list[dict]) -> dict[str, np.ndarray]:
+    """Return the paintable mask for each surface after overlap and openings."""
     ordered = sorted(regions, key=lambda region: (region["sort_order"], region["id"]))
     surfaces = []
     openings = []
@@ -59,7 +54,26 @@ def net_pixel_counts(width: int, height: int, regions: list[dict]) -> dict[str, 
         hole = rasterize_polygon(width, height, opening["points"]) > 0
         for surface_mask in owned.values():
             surface_mask[hole] = 0
+    return owned
 
+
+def opening_mask(width: int, height: int, regions: list[dict]) -> np.ndarray:
+    mask = np.zeros((height, width), dtype=np.uint8)
+    for region in regions:
+        info = REGION_TYPES[region["region_type"]]
+        if info["kind"] == "polygon" and info["opening"]:
+            mask = np.maximum(mask, rasterize_polygon(width, height, region["points"]))
+    return mask
+
+
+def net_pixel_counts(width: int, height: int, regions: list[dict]) -> dict[str, int | None]:
+    """Count paintable pixels for each region.
+
+    Surfaces that overlap share no pixels: the one drawn later (higher
+    sort_order) keeps the overlap. Windows and doors are openings, so their
+    pixels are removed from every surface. Lines are not areas.
+    """
+    owned = surface_masks(width, height, regions)
     counts: dict[str, int | None] = {}
     for region in regions:
         info = REGION_TYPES[region["region_type"]]

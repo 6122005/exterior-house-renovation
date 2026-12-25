@@ -8,6 +8,7 @@ from app.constants import MAX_LABEL_LENGTH, MAX_POINTS, MAX_REGIONS_PER_PROJECT,
 from app.errors import AppError
 from app.models import Project, Region
 from app.services.mask_service import net_pixel_counts
+from app.services.measurement_service import clear_scale, measure_regions
 from app.services.project_service import utcnow
 
 
@@ -87,9 +88,11 @@ def region_payloads(project: Project, regions: list[Region]) -> list[dict]:
                 for region in regions
             ],
         )
+    measurements = {item["region_id"]: item for item in measure_regions(project, regions)}
     payloads = []
     for region in regions:
         info = REGION_TYPES[region.region_type]
+        measured = measurements.get(region.id, {})
         payloads.append(
             {
                 "id": region.id,
@@ -102,6 +105,10 @@ def region_payloads(project: Project, regions: list[Region]) -> list[dict]:
                 "confirmed": region.confirmed,
                 "sort_order": region.sort_order,
                 "net_pixels": counts.get(region.id),
+                "manual_value": region.manual_value,
+                "measured_value": measured.get("value"),
+                "measure_unit": measured.get("unit"),
+                "measure_source": measured.get("source"),
             }
         )
     return payloads
@@ -165,6 +172,9 @@ def update_region(db: Session, project: Project, region: Region, data) -> Region
     if data.points is not None:
         region.points = _clean_points(data.points, project.image_width, project.image_height, new_kind)
         region.confirmed = False
+        region.manual_value = None
+        if project.scale_door_region_id == region.id:
+            clear_scale(project)
     if data.region_type:
         region.region_type = region_type
         if data.points is None:
@@ -178,6 +188,12 @@ def update_region(db: Session, project: Project, region: Region, data) -> Region
         region.label = label
     if data.confirmed is not None and data.points is None and data.region_type is None:
         region.confirmed = data.confirmed
+    if data.clear_manual:
+        region.manual_value = None
+    elif data.manual_value is not None:
+        if data.manual_value <= 0:
+            raise AppError("A manual measurement must be greater than zero.")
+        region.manual_value = data.manual_value
 
     now = utcnow()
     region.updated_at = now
@@ -189,6 +205,8 @@ def update_region(db: Session, project: Project, region: Region, data) -> Region
 
 def delete_region(db: Session, project: Project, region: Region) -> None:
     now = utcnow()
+    if project.scale_door_region_id == region.id:
+        clear_scale(project)
     project.updated_at = now
     db.delete(region)
     db.commit()
