@@ -16,3 +16,4 @@ python-multipart==0.0.37
 # Starlette TestClient prefers httpx2: https://starlette.dev/testclient/
 httpx2==2.18.2
 pytest==9.2.0
+reportlab==5.2.0

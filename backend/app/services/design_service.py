@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import AppError
 from app.models import Assignment, Design, Material, Project, Region
+from app.services.estimation_service import validate_rates
 from app.services.material_service import get_material
 from app.services.project_service import utcnow
 from app.services.region_service import list_regions
@@ -127,8 +128,38 @@ def save_assignments(db: Session, project: Project, design: Design, items: list)
     now = utcnow()
     design.updated_at = now
     design.preview_path = None
+    design.estimate_data = None
     project.active_design_id = design.id
     project.updated_at = now
+    db.commit()
+    db.refresh(design)
+    return design
+
+
+def update_assignment_rates(db: Session, design: Design, updates: list) -> Design:
+    by_region = {assignment.region_id: assignment for assignment in design.assignments}
+    for item in updates:
+        assignment = by_region.get(item.region_id)
+        if assignment is None:
+            raise AppError("One of the regions is not assigned in this design.")
+        validate_rates(
+            material_rate=item.material_rate,
+            labour_rate=item.labour_rate,
+            coverage=item.coverage,
+            wastage=item.wastage,
+            coats=item.coats,
+        )
+        if item.material_rate is not None:
+            assignment.material_rate = item.material_rate
+        if item.labour_rate is not None:
+            assignment.labour_rate = item.labour_rate
+        if item.coverage is not None:
+            assignment.coverage = item.coverage
+        if item.wastage is not None:
+            assignment.wastage = item.wastage
+        if item.coats is not None:
+            assignment.coats = item.coats
+    design.updated_at = utcnow()
     db.commit()
     db.refresh(design)
     return design
@@ -141,6 +172,8 @@ def design_to_dict(design: Design) -> dict:
         "name": design.name,
         "preview_revision": design.preview_revision or 0,
         "has_preview": bool(design.preview_path),
+        "has_estimate": design.estimate_data is not None,
+        "estimate_revision": design.estimate_revision or 0,
         "assignments": [
             {
                 "region_id": assignment.region_id,

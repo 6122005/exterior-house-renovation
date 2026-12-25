@@ -17,7 +17,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Plan an exterior house renovation from one photo. "
             "The X-Client-Id header separates browsers. It is not real authentication."
         ),
-        version="0.2.0",
+        version="0.3.0",
     )
     app.state.settings = settings
     app.state.session_factory = make_session_factory(settings)

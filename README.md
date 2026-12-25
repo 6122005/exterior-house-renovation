@@ -1,6 +1,6 @@
 # Exterior Planner
 
-Phase 2 of an internship project: mark a house photo, set a scale, choose demo materials, and preview a redesign. Cost estimate and PDF come in Phase 3.
+Phase 3 of an internship project: mark a house photo, set a scale, choose demo materials, preview a redesign, calculate quantities and costs, and download a PDF report.
 
 The full assignment is in `documentation/SPEC.md`.
 
@@ -12,7 +12,9 @@ The full assignment is in `documentation/SPEC.md`.
 - Set a scale from a reference line, or from a door assumed to be 3 ft wide
 - Override any area or length by hand
 - Choose demo materials, keep more than one design, and preview the redesign
-- Reload the page and see the photo, regions, scale, designs, and preview again
+- Calculate material quantities and INR costs (with editable rates on each assignment)
+- Download a PDF report whose numbers match the on-screen estimate
+- Reload the page and see the photo, regions, scale, designs, preview, and saved estimate
 - One browser cannot open another browser's projects
 
 `X-Client-Id` separates browsers. It is not a login. Clearing browser storage hides the projects saved under that id.
@@ -78,6 +80,10 @@ cd backend
 - `PUT /api/projects/{id}/designs/{did}/assignments`
 - `POST /api/projects/{id}/designs/{did}/redesign`
 - `GET /api/projects/{id}/designs/{did}/preview`
+- `POST /api/projects/{id}/designs/{did}/estimate`
+- `GET /api/projects/{id}/designs/{did}/estimate`
+- `PUT /api/projects/{id}/designs/{did}/assignment-rates`
+- `GET /api/projects/{id}/designs/{did}/report` (PDF download)
 
 Every project request needs the `X-Client-Id` header.
 
@@ -85,12 +91,16 @@ Every project request needs the `X-Client-Id` header.
 
 `scale = real feet / pixel length`
 
-- Area = net mask pixels × scale²
+- Area = net mask pixels × scale² (openings subtracted from surfaces)
 - Line length = pixel length × scale
 - A manual override replaces the calculated value
 
 Each value is labelled Manual, Reference-based estimate, or Assumption-based estimate.
 
+## Estimation
+
+Calculations use Python `Decimal` on the server. Paint, tiles, cladding, texture, panels, and railing each follow the formulas in `documentation/SPEC.md`. Labour is charged on net area or length without wastage. Assignments store a snapshot of rates, coverage, wastage, and coats so catalogue edits do not change old estimates.
+
 ## Not in this phase
 
-Cost estimate, PDF report, Docker deployment, and optional AI.
+Docker deployment, optional AI preview, and full production documentation (`LIMITATIONS.md`, `TESTING.md`, live URL).

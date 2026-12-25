@@ -30,7 +30,7 @@ def _columns(engine, table: str) -> set[str]:
 
 
 def _add_missing_columns(engine) -> None:
-    """Add Phase 2 columns to a database created in Phase 1."""
+    """Add columns to databases created in earlier phases."""
     project_columns = {
         "scale_feet_per_pixel": "FLOAT",
         "scale_method": "VARCHAR(32)",
@@ -50,6 +50,14 @@ def _add_missing_columns(engine) -> None:
         for name, ddl in region_columns.items():
             if name not in existing_regions:
                 connection.exec_driver_sql(f"ALTER TABLE regions ADD COLUMN {name} {ddl}")
+        design_columns = {
+            "estimate_data": "JSON",
+            "estimate_revision": "INTEGER DEFAULT 0",
+        }
+        existing_designs = _columns(engine, "designs")
+        for name, ddl in design_columns.items():
+            if name not in existing_designs:
+                connection.exec_driver_sql(f"ALTER TABLE designs ADD COLUMN {name} {ddl}")
 
 
 def make_session_factory(settings: Settings):

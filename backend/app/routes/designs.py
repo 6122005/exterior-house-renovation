@@ -5,8 +5,11 @@ from sqlalchemy.orm import Session
 from app.deps import get_db, require_client_id
 from app.errors import AppError
 from app.schemas.design import AssignmentList, DesignCreate
+from app.schemas.estimate import AssignmentRatesBatch
 from app.services import design_service, project_service, region_service
+from app.services.estimation_service import build_estimate
 from app.services.preview_service import render_preview
+from app.services.report_service import build_report_pdf
 from app.services.project_service import utcnow
 from app.utils.files import absolute_path, project_folder
 
@@ -111,11 +114,98 @@ def redesign(
     )
     design.preview_path = relative
     design.preview_revision = (design.preview_revision or 0) + 1
+    design.estimate_data = None
     design.updated_at = utcnow()
     project.active_design_id = design.id
     db.commit()
     db.refresh(design)
     return design_service.design_to_dict(design)
+
+
+@router.post("/{project_id}/designs/{design_id}/estimate")
+def create_estimate(
+    project_id: str,
+    design_id: str,
+    db: Session = Depends(get_db),
+    client_id: str = Depends(require_client_id),
+):
+    project = project_service.get_owned_project(db, project_id, client_id)
+    design = design_service.get_design(db, project, design_id)
+    regions = region_service.list_regions(db, project)
+    payload = build_estimate(project, design, regions)
+    design.estimate_data = payload
+    design.estimate_revision = (design.estimate_revision or 0) + 1
+    design.updated_at = utcnow()
+    project.active_design_id = design.id
+    db.commit()
+    db.refresh(design)
+    payload["estimate_revision"] = design.estimate_revision
+    return payload
+
+
+@router.get("/{project_id}/designs/{design_id}/estimate")
+def get_estimate(
+    project_id: str,
+    design_id: str,
+    db: Session = Depends(get_db),
+    client_id: str = Depends(require_client_id),
+):
+    project = project_service.get_owned_project(db, project_id, client_id)
+    design = design_service.get_design(db, project, design_id)
+    if not design.estimate_data:
+        raise AppError("Calculate the estimate first.", status_code=404)
+    body = dict(design.estimate_data)
+    body["estimate_revision"] = design.estimate_revision or 0
+    return body
+
+
+@router.put("/{project_id}/designs/{design_id}/assignment-rates")
+def update_assignment_rates(
+    project_id: str,
+    design_id: str,
+    payload: AssignmentRatesBatch,
+    db: Session = Depends(get_db),
+    client_id: str = Depends(require_client_id),
+):
+    project = project_service.get_owned_project(db, project_id, client_id)
+    design = design_service.get_design(db, project, design_id)
+    design_service.update_assignment_rates(db, design, payload.updates)
+    regions = region_service.list_regions(db, project)
+    estimate = build_estimate(project, design, regions)
+    design.estimate_data = estimate
+    design.estimate_revision = (design.estimate_revision or 0) + 1
+    design.updated_at = utcnow()
+    db.commit()
+    db.refresh(design)
+    estimate["estimate_revision"] = design.estimate_revision
+    return estimate
+
+
+@router.get("/{project_id}/designs/{design_id}/report")
+def download_report(
+    project_id: str,
+    design_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    client_id: str = Depends(require_client_id),
+):
+    project = project_service.get_owned_project(db, project_id, client_id)
+    design = design_service.get_design(db, project, design_id)
+    if not design.estimate_data:
+        raise AppError("Calculate the estimate first.", status_code=404)
+
+    settings = request.app.state.settings
+    folder = project_folder(settings, project.id) / "reports"
+    folder.mkdir(parents=True, exist_ok=True)
+    filename = f"{design.name.replace(' ', '_')}_estimate.pdf"
+    path = folder / f"{design.id}.pdf"
+    build_report_pdf(settings, project, design, design.estimate_data, path)
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=filename,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/{project_id}/designs/{design_id}/preview")

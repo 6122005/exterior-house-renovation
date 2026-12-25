@@ -5,6 +5,7 @@ export default function StepBar({ current }) {
     { id: 3, label: "Scale" },
     { id: 4, label: "Materials" },
     { id: 5, label: "Preview" },
+    { id: 6, label: "Estimate" },
   ];
 
   return (

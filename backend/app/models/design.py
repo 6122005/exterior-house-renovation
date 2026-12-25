@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -16,6 +16,8 @@ class Design(Base):
     name: Mapped[str] = mapped_column(String(80))
     preview_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     preview_revision: Mapped[int] = mapped_column(Integer, default=0)
+    estimate_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    estimate_revision: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

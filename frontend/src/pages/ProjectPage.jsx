@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import MaterialsPanel from "../components/MaterialsPanel.jsx";
 import PhotoUploader from "../components/PhotoUploader.jsx";
+import EstimatePanel from "../components/EstimatePanel.jsx";
 import PreviewPanel from "../components/PreviewPanel.jsx";
 import RegionEditor from "../components/RegionEditor.jsx";
 import ScalePanel from "../components/ScalePanel.jsx";
@@ -9,8 +10,11 @@ import StatusMessage from "../components/StatusMessage.jsx";
 import StepBar from "../components/StepBar.jsx";
 import {
   activateDesign,
+  calculateEstimate,
   createDesign,
   createRegion,
+  downloadReport,
+  getEstimate,
   deleteProject,
   deleteRegion,
   errorMessage,
@@ -24,18 +28,21 @@ import {
   redesign,
   renameProject,
   saveAssignments,
+  updateDesignRates,
   setScale,
   updateMaterial,
   updateRegion,
   uploadImage,
 } from "../services/api";
 
-function currentStep(project, regions, measurements, designs) {
+function currentStep(project, regions, measurements, designs, estimate) {
   if (!project?.has_image) return 1;
   if (!regions.length) return 2;
   if (!measurements?.scale_feet_per_pixel) return 3;
   if (!designs.some((design) => design.assignments.length)) return 4;
-  return 5;
+  if (!designs.some((design) => design.has_preview)) return 5;
+  if (!estimate) return 6;
+  return 6;
 }
 
 export default function ProjectPage() {
@@ -57,6 +64,8 @@ export default function ProjectPage() {
   const [scaleError, setScaleError] = useState("");
   const [materialError, setMaterialError] = useState("");
   const [previewError, setPreviewError] = useState("");
+  const [estimate, setEstimate] = useState(null);
+  const [estimateError, setEstimateError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -77,7 +86,17 @@ export default function ProjectPage() {
     setMeasurements(nextMeasurements);
     setDesigns(nextDesigns);
     setMaterials(nextMaterials);
-    setActiveDesignId(nextProject.active_design_id || nextDesigns[0]?.id || "");
+    const activeId = nextProject.active_design_id || nextDesigns[0]?.id || "";
+    setActiveDesignId(activeId);
+    if (activeId && nextDesigns.some((item) => item.id === activeId && item.has_estimate)) {
+      try {
+        setEstimate(await getEstimate(projectId, activeId));
+      } catch {
+        setEstimate(null);
+      }
+    } else {
+      setEstimate(null);
+    }
     return nextProject;
   }
 
@@ -289,8 +308,15 @@ export default function ProjectPage() {
   async function handleSelectDesign(designId) {
     setActiveDesignId(designId);
     setMaterialError("");
+    setEstimate(null);
     try {
       await activateDesign(projectId, designId);
+      const nextDesigns = await listDesigns(projectId);
+      setDesigns(nextDesigns);
+      const picked = nextDesigns.find((item) => item.id === designId);
+      if (picked?.has_estimate) {
+        setEstimate(await getEstimate(projectId, designId));
+      }
     } catch (err) {
       setMaterialError(errorMessage(err));
     }
@@ -321,6 +347,7 @@ export default function ProjectPage() {
       const saved = await saveAssignments(projectId, designId, next);
       setDesigns((items) => items.map((item) => (item.id === saved.id ? saved : item)));
       setPreviewUrl("");
+      setEstimate(null);
     } catch (err) {
       setMaterialError(errorMessage(err));
     }
@@ -333,6 +360,48 @@ export default function ProjectPage() {
       setMaterials((items) => items.map((item) => (item.id === updated.id ? updated : item)));
     } catch (err) {
       setMaterialError(errorMessage(err));
+    }
+  }
+
+  async function handleCalculateEstimate(designId) {
+    setSaving(true);
+    setEstimateError("");
+    try {
+      const body = await calculateEstimate(projectId, designId);
+      setEstimate(body);
+      setDesigns((items) =>
+        items.map((item) =>
+          item.id === designId
+            ? { ...item, has_estimate: true, estimate_revision: body.estimate_revision }
+            : item
+        )
+      );
+    } catch (err) {
+      setEstimateError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateEstimateRates(designId, regionId, payload) {
+    setEstimateError("");
+    try {
+      const body = await updateDesignRates(projectId, designId, [
+        { region_id: regionId, ...payload },
+      ]);
+      setEstimate(body);
+    } catch (err) {
+      setEstimateError(errorMessage(err));
+    }
+  }
+
+  async function handleDownloadPdf(designId) {
+    setEstimateError("");
+    try {
+      const design = designs.find((item) => item.id === designId);
+      await downloadReport(projectId, designId, design?.name || "estimate");
+    } catch (err) {
+      setEstimateError(errorMessage(err));
     }
   }
 
@@ -390,7 +459,7 @@ export default function ProjectPage() {
         </button>
       </div>
 
-      <StepBar current={currentStep(project, regions, measurements, designs)} />
+      <StepBar current={currentStep(project, regions, measurements, designs, estimate)} />
       <StatusMessage>{error}</StatusMessage>
       <StatusMessage tone="info">{notice}</StatusMessage>
 
@@ -453,6 +522,17 @@ export default function ProjectPage() {
               busy={saving}
               error={previewError}
               onPreview={handlePreview}
+            />
+          )}
+          {regions.length > 0 && (
+            <EstimatePanel
+              design={activeDesign}
+              estimate={estimate}
+              busy={saving}
+              error={estimateError}
+              onCalculate={handleCalculateEstimate}
+              onUpdateRates={handleUpdateEstimateRates}
+              onDownloadPdf={handleDownloadPdf}
             />
           )}
         </>

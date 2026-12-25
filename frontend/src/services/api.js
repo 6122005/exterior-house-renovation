@@ -129,6 +129,36 @@ export function redesign(projectId, designId) {
     .then((response) => response.data);
 }
 
+export function calculateEstimate(projectId, designId) {
+  return api
+    .post(`/api/projects/${projectId}/designs/${designId}/estimate`)
+    .then((response) => response.data);
+}
+
+export function getEstimate(projectId, designId) {
+  return api
+    .get(`/api/projects/${projectId}/designs/${designId}/estimate`)
+    .then((response) => response.data);
+}
+
+export function updateDesignRates(projectId, designId, updates) {
+  return api
+    .put(`/api/projects/${projectId}/designs/${designId}/assignment-rates`, { updates })
+    .then((response) => response.data);
+}
+
+export async function downloadReport(projectId, designId, designName) {
+  const response = await api.get(`/api/projects/${projectId}/designs/${designId}/report`, {
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${(designName || "estimate").replace(/\s+/g, "_")}_report.pdf`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function fetchPreviewObjectUrl(projectId, designId) {
   const response = await api.get(`/api/projects/${projectId}/designs/${designId}/preview`, {
     responseType: "blob",
