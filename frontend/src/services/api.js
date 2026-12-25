@@ -1,0 +1,86 @@
+import axios from "axios";
+import { getClientId } from "./clientId";
+
+export const api = axios.create({
+  baseURL: "",
+  timeout: 60000,
+});
+
+api.interceptors.request.use((config) => {
+  config.headers["X-Client-Id"] = getClientId();
+  return config;
+});
+
+export function errorMessage(error) {
+  if (!error?.response) {
+    return "Cannot reach the server. Start the backend and refresh this page.";
+  }
+  const detail = error.response.data?.detail;
+  if (typeof detail === "string") {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item.msg || "Invalid value").join(" ");
+  }
+  return "Something went wrong. Please try again.";
+}
+
+export function listProjects() {
+  return api.get("/api/projects").then((response) => response.data);
+}
+
+export function createProject(name) {
+  return api.post("/api/projects", { name }).then((response) => response.data);
+}
+
+export function getProject(projectId) {
+  return api.get(`/api/projects/${projectId}`).then((response) => response.data);
+}
+
+export function renameProject(projectId, name) {
+  return api.put(`/api/projects/${projectId}`, { name }).then((response) => response.data);
+}
+
+export function deleteProject(projectId) {
+  return api.delete(`/api/projects/${projectId}`);
+}
+
+export function uploadImage(projectId, file, onProgress) {
+  const body = new FormData();
+  body.append("file", file);
+  return api
+    .post(`/api/projects/${projectId}/image`, body, {
+      onUploadProgress: onProgress,
+    })
+    .then((response) => response.data);
+}
+
+export async function fetchImageObjectUrl(projectId) {
+  const response = await api.get(`/api/projects/${projectId}/image`, {
+    params: { kind: "processed" },
+    responseType: "blob",
+  });
+  return URL.createObjectURL(response.data);
+}
+
+export function listRegions(projectId) {
+  return api.get(`/api/projects/${projectId}/regions`).then((response) => response.data);
+}
+
+export function createRegion(projectId, payload) {
+  return api.post(`/api/projects/${projectId}/regions`, payload).then((response) => response.data);
+}
+
+export function updateRegion(projectId, regionId, payload) {
+  return api
+    .put(`/api/projects/${projectId}/regions/${regionId}`, payload)
+    .then((response) => response.data);
+}
+
+export function deleteRegion(projectId, regionId) {
+  return api.delete(`/api/projects/${projectId}/regions/${regionId}`);
+}
+
+export function checkHealth() {
+  return api.get("/api/health").then((response) => response.data);
+}

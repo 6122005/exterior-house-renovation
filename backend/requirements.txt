@@ -1,0 +1,18 @@
+# Pinned on 25 December 2026 from PyPI and the official docs.
+# FastAPI: https://fastapi.tiangolo.com/
+# SQLAlchemy 2.1: https://docs.sqlalchemy.org
+# Pydantic v2: https://docs.pydantic.dev/
+# Pillow: https://pillow.readthedocs.io/
+# OpenCV wheels: https://github.com/opencv/opencv-python
+# NumPy: https://numpy.org/doc/stable/
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
+sqlalchemy==2.1.10
+pillow==13.0.0
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+python-multipart==0.0.37
+# Starlette TestClient prefers httpx2: https://starlette.dev/testclient/
+httpx2==2.18.2
+pytest==9.2.0
