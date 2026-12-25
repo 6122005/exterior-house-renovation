@@ -9,10 +9,12 @@ import {
   listProjects,
   renameProject,
 } from "../services/api";
+import { restoreOwnClientId, useSampleClientId } from "../services/clientId";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [online, setOnline] = useState(null);
+  const [health, setHealth] = useState(null);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -25,7 +27,8 @@ export default function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      await checkHealth();
+      const healthInfo = await checkHealth();
+      setHealth(healthInfo);
       setOnline(true);
       setProjects(await listProjects());
     } catch (err) {
@@ -53,6 +56,22 @@ export default function DashboardPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleOpenSample() {
+    if (!health?.sample_project) return;
+    const message =
+      "The sample house is shared and resets whenever the server restarts. " +
+      "Your own projects stay saved under your browser id — you can come back after clicking " +
+      '"Back to my projects" on the dashboard footer.';
+    if (!window.confirm(message)) return;
+    useSampleClientId(health.sample_project.client_id);
+    navigate(`/projects/${health.sample_project.project_id}`);
+  }
+
+  function handleBackToOwnProjects() {
+    restoreOwnClientId();
+    load();
   }
 
   async function handleRename(projectId) {
@@ -85,15 +104,40 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-3xl font-semibold">Your projects</h1>
           <p className="mt-2 max-w-2xl text-stone-600">
-            Start with the house you want to renovate. You can upload a photo and mark walls,
-            windows, doors, and railings. Measurement, materials, and the cost report come in
-            the next steps.
+            Upload a house photo, mark regions, set a scale, try materials, preview the outside,
+            and download a cost report as PDF. Demo rates are in INR and are not market quotes.
           </p>
         </div>
         <p className={`text-sm ${online ? "text-green-800" : "text-red-800"}`}>
-          {online === null ? "Checking the server…" : online ? "Server connected" : "Server is not running"}
+          {online === null
+            ? "Checking the server…"
+            : online
+              ? `Server connected · v${health?.version || "?"}`
+              : "Server is not running"}
         </p>
       </div>
+
+      {online && health?.sample_project && (
+        <div className="mt-4 flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-4">
+          <button
+            type="button"
+            className="rounded-lg bg-stone-800 px-4 py-2 text-sm text-white hover:bg-stone-900"
+            onClick={handleOpenSample}
+          >
+            Open sample house
+          </button>
+          <button
+            type="button"
+            className="rounded-lg border border-stone-300 px-4 py-2 text-sm"
+            onClick={handleBackToOwnProjects}
+          >
+            Back to my projects
+          </button>
+          <p className="text-sm text-stone-600 sm:w-full">
+            The sample is rebuilt on every server start so reviewers always see the same demo.
+          </p>
+        </div>
+      )}
 
       <form onSubmit={handleCreate} className="mt-6 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
         <label htmlFor="project-name" className="block text-sm font-medium">
@@ -128,7 +172,9 @@ export default function DashboardPage() {
       ) : projects.length === 0 && online ? (
         <div className="mt-6 rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
           <p className="text-lg font-medium">No projects yet</p>
-          <p className="mt-2 text-stone-600">Create a project, then upload a photo of the house.</p>
+          <p className="mt-2 text-stone-600">
+            Create a project or open the sample house to see the full workflow.
+          </p>
         </div>
       ) : (
         <ul className="mt-6 grid gap-4 md:grid-cols-2">

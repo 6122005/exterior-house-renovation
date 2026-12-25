@@ -8,6 +8,7 @@ from app.schemas.design import AssignmentList, DesignCreate
 from app.schemas.estimate import AssignmentRatesBatch
 from app.services import design_service, project_service, region_service
 from app.services.estimation_service import build_estimate
+from app.services.ai_preview_service import maybe_enhance_preview
 from app.services.preview_service import render_preview
 from app.services.report_service import build_report_pdf
 from app.services.project_service import utcnow
@@ -103,15 +104,20 @@ def redesign(
     folder = project_folder(settings, project.id) / "designs"
     folder.mkdir(parents=True, exist_ok=True)
     relative = f"uploads/{project.id}/designs/{design.id}.png"
+    output_path = str(absolute_path(settings, relative))
+    original_path = str(absolute_path(settings, project.processed_path))
     render_preview(
         settings,
-        str(absolute_path(settings, project.processed_path)),
+        original_path,
         project.image_width,
         project.image_height,
         regions,
         assignments,
-        str(absolute_path(settings, relative)),
+        output_path,
     )
+    preview_engine = "opencv"
+    if maybe_enhance_preview(settings, original_path, output_path, output_path):
+        preview_engine = "ai"
     design.preview_path = relative
     design.preview_revision = (design.preview_revision or 0) + 1
     design.estimate_data = None
@@ -119,7 +125,9 @@ def redesign(
     project.active_design_id = design.id
     db.commit()
     db.refresh(design)
-    return design_service.design_to_dict(design)
+    payload = design_service.design_to_dict(design)
+    payload["preview_engine"] = preview_engine
+    return payload
 
 
 @router.post("/{project_id}/designs/{design_id}/estimate")

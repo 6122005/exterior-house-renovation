@@ -1,12 +1,18 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
 from app.database import make_session_factory
 from app.errors import AppError
 from app.routes import designs, health, images, materials, projects, regions, scale
+
+APP_VERSION = "1.0.0"
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,14 +23,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Plan an exterior house renovation from one photo. "
             "The X-Client-Id header separates browsers. It is not real authentication."
         ),
-        version="0.3.0",
+        version=APP_VERSION,
     )
     app.state.settings = settings
+    app.state.version = APP_VERSION
     app.state.session_factory = make_session_factory(settings)
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_origin_regex=settings.cors_allow_origin_regex,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -43,6 +50,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         text = " ".join(parts) if parts else "Check the form and try again."
         return JSONResponse(status_code=422, content={"detail": text})
 
+    @app.exception_handler(Exception)
+    async def unexpected_handler(_request: Request, exc: Exception):
+        logger.exception("Unhandled error: %s", exc)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Something went wrong on the server. Try again in a moment."},
+        )
+
     app.include_router(health.router)
     app.include_router(projects.router)
     app.include_router(images.router)
@@ -50,6 +65,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(scale.router)
     app.include_router(materials.router)
     app.include_router(designs.router)
+
+    if settings.serve_frontend:
+        app.mount(
+            "/",
+            StaticFiles(directory=settings.static_dir, html=True),
+            name="frontend",
+        )
+
     return app
 
 

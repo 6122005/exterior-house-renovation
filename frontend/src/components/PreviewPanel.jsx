@@ -6,14 +6,18 @@ export default function PreviewPanel({
   afterUrl,
   busy,
   error,
+  previewEngine,
   onPreview,
 }) {
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
       <h2 className="text-lg font-semibold">5. Preview the redesign</h2>
       <p className="mt-1 text-sm text-stone-600">
-        The preview paints only the regions you assigned. Windows and doors stay as they are.
-        Light and shadow from the original photo are kept.
+        Conceptual preview only — not a building permit drawing. Materials paint inside your
+        regions; windows and doors stay as they are. Light and shadow from the photo are kept.
+        {previewEngine === "ai"
+          ? " This image used optional AI enhancement."
+          : " Without an AI key, OpenCV builds the overlay."}
       </p>
       {!design ? (
         <p className="mt-3 text-sm text-stone-600">Create a design and assign materials first.</p>

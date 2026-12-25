@@ -64,6 +64,7 @@ export default function ProjectPage() {
   const [scaleError, setScaleError] = useState("");
   const [materialError, setMaterialError] = useState("");
   const [previewError, setPreviewError] = useState("");
+  const [previewEngine, setPreviewEngine] = useState("opencv");
   const [estimate, setEstimate] = useState(null);
   const [estimateError, setEstimateError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -410,6 +411,7 @@ export default function ProjectPage() {
     setPreviewError("");
     try {
       const updated = await redesign(projectId, designId);
+      setPreviewEngine(updated.preview_engine || "opencv");
       setDesigns((items) => items.map((item) => (item.id === updated.id ? updated : item)));
     } catch (err) {
       setPreviewError(errorMessage(err));
@@ -521,6 +523,7 @@ export default function ProjectPage() {
               afterUrl={previewUrl}
               busy={saving}
               error={previewError}
+              previewEngine={previewEngine}
               onPreview={handlePreview}
             />
           )}

@@ -24,7 +24,8 @@ def load_dotenv(path: Path) -> None:
 class Settings:
     """Paths and photo-quality limits. Change the limits here, not in the UI."""
 
-    def __init__(self, data_dir: Path | None = None):
+    def __init__(self, data_dir: Path | None = None, seed_sample_project: bool | None = None):
+        self.root_dir = ROOT_DIR
         if data_dir is not None:
             self.data_dir = Path(data_dir)
         else:
@@ -38,6 +39,31 @@ class Settings:
 
         self.data_dir = self.data_dir.resolve()
         self.db_path = self.data_dir / "app.db"
+
+        static_env = os.environ.get("STATIC_DIR")
+        if static_env:
+            static = Path(static_env)
+            self.static_dir = static if static.is_absolute() else ROOT_DIR / static
+        else:
+            self.static_dir = ROOT_DIR / "frontend" / "dist"
+        self.static_dir = self.static_dir.resolve()
+
+        if seed_sample_project is None:
+            self.seed_sample_project = os.environ.get("SEED_SAMPLE_PROJECT", "true").lower() != "false"
+        else:
+            self.seed_sample_project = seed_sample_project
+
+        self.ai_preview_url = os.environ.get("AI_PREVIEW_URL", "").strip()
+        self.ai_preview_api_key = os.environ.get("AI_PREVIEW_API_KEY", "").strip()
+        self.ai_preview_prompt = os.environ.get(
+            "AI_PREVIEW_PROMPT",
+            "Enhance this house exterior renovation preview to look more realistic. "
+            "Keep the same composition and materials.",
+        )
+        self.ai_preview_timeout_seconds = float(os.environ.get("AI_PREVIEW_TIMEOUT_SECONDS", "90"))
+
+        cors = os.environ.get("CORS_ALLOW_ORIGIN_REGEX", "").strip()
+        self.cors_allow_origin_regex = cors or r"http://(localhost|127\.0\.0\.1)(:\d+)?|https://.*"
 
         # Upload rules from the assignment.
         self.max_upload_bytes = 10 * 1024 * 1024
@@ -56,6 +82,14 @@ class Settings:
     @property
     def database_url(self) -> str:
         return "sqlite:///" + self.db_path.as_posix()
+
+    @property
+    def ai_preview_configured(self) -> bool:
+        return bool(self.ai_preview_url)
+
+    @property
+    def serve_frontend(self) -> bool:
+        return (self.static_dir / "index.html").is_file()
 
 
 def get_settings() -> Settings:
