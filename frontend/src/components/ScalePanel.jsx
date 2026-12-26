@@ -72,12 +72,17 @@ export default function ScalePanel({
   }
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">3. Set the scale</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        Draw a line on something you can measure, then type its real length in feet. If you
-        cannot measure, use a marked door and an assumed width of 3 ft.
+    <section className="panel">
+      <h2 className="panel-title">3. Set the scale</h2>
+      <p className="panel-lead">
+        Tell the app how big the photo is in real life, so areas become sq ft. Example: click
+        both ends of the house width, then type how many feet wide the house really is.
       </p>
+      <ol className="mt-3 list-decimal space-y-1 rounded-xl border border-stone-200 bg-stone-50 px-5 py-3 text-sm text-stone-800">
+        <li>Click <strong>two points</strong> on the photo (e.g. left and right of the facade).</li>
+        <li>Type <strong>Real length in feet</strong> for that line (not the whole wall area).</li>
+        <li>Click <strong>Save reference line</strong>.</li>
+      </ol>
       <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
         {measurements?.warning ||
           "These measurements come from one photo. Perspective and depth make them approximate."}
@@ -137,13 +142,13 @@ export default function ScalePanel({
             type="number"
             min="0.1"
             step="0.1"
-            className="w-full rounded-lg border border-stone-300 px-3 py-2"
+            className="input-field"
             value={feet}
             onChange={(event) => setFeet(event.target.value)}
           />
           <button
             type="button"
-            className="w-full rounded-lg bg-orange-800 px-4 py-2 text-white disabled:opacity-50"
+            className="btn-primary w-full disabled:opacity-50"
             disabled={busy || points.length !== 2 || !feet}
             onClick={() =>
               onSaveReference({

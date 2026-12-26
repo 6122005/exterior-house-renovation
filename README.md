@@ -100,7 +100,11 @@ Open http://localhost:8080 — one origin for UI and API.
 
 **Storage warning:** Mount a volume at `/data` (`DATA_DIR`). Free cloud disks are often wiped on redeploy; see [`documentation/LIMITATIONS.md`](documentation/LIMITATIONS.md).
 
-## Deploy to a public URL (example: Render)
+## Deploy to a public URL
+
+**Vercel (frontend) + Render (API):** step-by-step [`documentation/DEPLOY_VERCEL_RENDER.md`](documentation/DEPLOY_VERCEL_RENDER.md).
+
+**Single Docker container (one URL):**
 
 1. Push the repo to GitHub (or GitLab).
 2. Create a **Web Service** from the `Dockerfile`.

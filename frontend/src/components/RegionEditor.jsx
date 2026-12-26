@@ -231,14 +231,24 @@ export default function RegionEditor({
     image && (image.naturalWidth !== width || image.naturalHeight !== height);
 
   return (
-    <section id="regions" className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">2. Mark regions</h2>
+    <section id="regions" className="panel">
+      <h2 className="panel-title">2. Mark regions</h2>
       <p className="mt-1 text-sm text-stone-600">
         Choose a type, press Start marking, then click the photo. For a wall or window, click
         the first point again or press Finish. For a railing or roof edge, press Finish when
         the line is done. Windows and doors are openings. If two surfaces overlap, the one you
-        draw later is the one that counts.
+        draw later is the one that counts. You need at least one{" "}
+        <strong>confirmed main wall</strong> (or balcony / railing) before materials in step 4.
       </p>
+
+      {regions.length > 0 &&
+        regions.every((region) => region.opening) && (
+          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            Right now you only have <strong>openings</strong> (windows/doors). Add a{" "}
+            <strong>main wall</strong> around the facade, finish the outline, then click{" "}
+            <strong>Confirm outline</strong> on that region.
+          </p>
+        )}
 
       {sizeMismatch && (
         <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
@@ -304,6 +314,7 @@ export default function RegionEditor({
                         fill={region.kind === "polygon" ? `${color}40` : undefined}
                         dash={region.opening ? [8, 6] : undefined}
                         hitStrokeWidth={20}
+                        listening={!drawing}
                         onClick={() => {
                           if (!drawing) {
                             setSelectedId(region.id);
@@ -415,7 +426,7 @@ export default function RegionEditor({
             {!drawing ? (
               <button
                 type="button"
-                className="mt-3 w-full rounded-lg bg-orange-800 px-4 py-2 text-white hover:bg-orange-900 disabled:opacity-50"
+                className="btn-primary mt-3 w-full"
                 disabled={busy}
                 onClick={startDrawing}
               >
@@ -429,7 +440,7 @@ export default function RegionEditor({
                 </p>
                 <button
                   type="button"
-                  className="w-full rounded-lg bg-orange-800 px-4 py-2 text-white hover:bg-orange-900 disabled:opacity-50"
+                  className="btn-primary w-full"
                   disabled={busy}
                   onClick={finishDrawing}
                 >

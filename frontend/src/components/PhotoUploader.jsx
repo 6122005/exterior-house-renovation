@@ -36,17 +36,19 @@ export default function PhotoUploader({
   }
 
   return (
-    <section id="photo" className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">1. Upload a photo</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        Use a straight-on photo of the outside of the house. JPG or PNG, at least 640 × 480
-        pixels, up to 10 MB. Dark, washed-out, or very blurry photos are rejected.
+    <section id="photo" className="panel">
+      <h2 className="panel-title">1. Upload a photo</h2>
+      <p className="panel-lead">
+        Upload a <strong>clear, straight-on photo of the front or side exterior</strong> of a
+        residential building. JPG or PNG, at least 640 × 480 pixels, up to 10 MB.
+      </p>
+      <p className="mt-2 text-sm text-stone-500">
+        We check file type, size, darkness, glare, and blur. If something fails, you will see the
+        reason below.
       </p>
 
       <div
-        className={`mt-4 rounded-xl border-2 border-dashed p-4 ${
-          dragOver ? "border-orange-700 bg-orange-50" : "border-stone-300 bg-stone-50"
-        }`}
+        className={`drop-zone mt-5 p-4 ${dragOver ? "drop-zone-active" : ""}`}
         onDragOver={(event) => {
           event.preventDefault();
           setDragOver(true);
@@ -62,19 +64,23 @@ export default function PhotoUploader({
           <img
             src={imageUrl}
             alt="House photo used for marking"
-            className="mx-auto max-h-[420px] w-full rounded-lg object-contain"
+            className="mx-auto max-h-[420px] w-full rounded-xl object-contain shadow-inner"
           />
         ) : (
-          <p className="py-10 text-center text-stone-600">
-            Drag a photo here, or choose a file.
-          </p>
+          <div className="py-12 text-center">
+            <p className="text-4xl opacity-40" aria-hidden>
+              📷
+            </p>
+            <p className="mt-2 font-medium text-stone-700">Drag a photo here</p>
+            <p className="text-sm text-stone-500">or use the button below</p>
+          </div>
         )}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className="rounded-lg bg-orange-800 px-4 py-2 text-white hover:bg-orange-900 disabled:opacity-50"
+          className="btn-primary"
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
         >
@@ -91,22 +97,29 @@ export default function PhotoUploader({
           }}
         />
         {uploading && (
-          <span className="text-sm text-stone-600">
-            {progress < 100 ? `Uploading ${progress}%` : "Checking the photo…"}
-          </span>
+          <div className="flex min-w-[140px] flex-col gap-1">
+            <span className="text-xs font-medium text-stone-600">
+              {progress < 100 ? `Uploading ${progress}%` : "Checking quality…"}
+            </span>
+            <span className="h-1.5 overflow-hidden rounded-full bg-stone-200">
+              <span
+                className="block h-full rounded-full bg-orange-600 transition-all"
+                style={{ width: `${Math.max(progress, 8)}%` }}
+              />
+            </span>
+          </div>
         )}
       </div>
 
       {project.has_image && (
-        <p className="mt-3 text-sm text-stone-600">
-          Working copy: {project.image_width} × {project.image_height} pixels
-          {project.original_filename ? ` · original file ${project.original_filename}` : ""}.
-          Regions are stored in these pixels, not in screen pixels.
+        <p className="mt-4 rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-600">
+          Working copy: {project.image_width} × {project.image_height} px
+          {project.original_filename ? ` · ${project.original_filename}` : ""}
         </p>
       )}
 
       {(localError || error) && (
-        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+        <p className="alert-error mt-4" role="alert">
           {localError || error}
         </p>
       )}

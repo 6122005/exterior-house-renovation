@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import MaterialsPanel from "../components/MaterialsPanel.jsx";
 import PhotoUploader from "../components/PhotoUploader.jsx";
@@ -35,14 +35,50 @@ import {
   uploadImage,
 } from "../services/api";
 
-function currentStep(project, regions, measurements, designs, estimate) {
+function paintableRegions(regions) {
+  return regions.filter((region) => !region.opening);
+}
+
+function designFullyAssigned(design, regions) {
+  const paintable = paintableRegions(regions);
+  if (!paintable.length || !design?.assignments?.length) return false;
+  const assigned = new Set(design.assignments.map((item) => item.region_id));
+  return paintable.every((region) => assigned.has(region.id));
+}
+
+function readyPaintableRegions(regions) {
+  return paintableRegions(regions).filter((region) => region.confirmed);
+}
+
+function furthestStep(project, regions, measurements, designs, estimate) {
   if (!project?.has_image) return 1;
-  if (!regions.length) return 2;
+  if (!readyPaintableRegions(regions).length) return 2;
   if (!measurements?.scale_feet_per_pixel) return 3;
-  if (!designs.some((design) => design.assignments.length)) return 4;
+  if (!designs.some((design) => designFullyAssigned(design, regions))) return 4;
   if (!designs.some((design) => design.has_preview)) return 5;
   if (!estimate) return 6;
-  return 6;
+  return 7;
+}
+
+function stepIsComplete(step, project, regions, measurements, designs, estimate) {
+  switch (step) {
+    case 1:
+      return Boolean(project?.has_image);
+    case 2:
+      return readyPaintableRegions(regions).length > 0;
+    case 3:
+      return Boolean(measurements?.scale_feet_per_pixel);
+    case 4:
+      return designs.some((design) => designFullyAssigned(design, regions));
+    case 5:
+      return designs.some((design) => design.has_preview);
+    case 6:
+      return Boolean(estimate);
+    case 7:
+      return Boolean(estimate);
+    default:
+      return false;
+  }
 }
 
 export default function ProjectPage() {
@@ -72,8 +108,12 @@ export default function ProjectPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
+  const [viewStep, setViewStep] = useState(1);
+  const prevFurthestRef = useRef(1);
+  const hasSyncedInitialStep = useRef(false);
 
   const activeDesign = designs.find((design) => design.id === activeDesignId) || designs[0];
+  const maxReachable = furthestStep(project, regions, measurements, designs, estimate);
 
   async function loadProject() {
     const nextProject = await getProject(projectId);
@@ -116,6 +156,47 @@ export default function ProjectPage() {
       cancelled = true;
     };
   }, [projectId]);
+
+  useEffect(() => {
+    setViewStep(1);
+    prevFurthestRef.current = 1;
+    hasSyncedInitialStep.current = false;
+  }, [projectId]);
+
+  function landingStep(project, regions, measurements, designs, estimate) {
+    const max = furthestStep(project, regions, measurements, designs, estimate);
+    const hasPreview = designs.some((design) => design.has_preview);
+    if (hasPreview && !estimate) {
+      return Math.min(max, 5);
+    }
+    return max;
+  }
+
+  useEffect(() => {
+    if (loading || !project || hasSyncedInitialStep.current) return;
+    const reached = landingStep(project, regions, measurements, designs, estimate);
+    setViewStep(reached);
+    prevFurthestRef.current = furthestStep(project, regions, measurements, designs, estimate);
+    hasSyncedInitialStep.current = true;
+  }, [loading, project, regions, measurements, designs, estimate]);
+
+  useEffect(() => {
+    if (!project) return;
+    const reached = furthestStep(project, regions, measurements, designs, estimate);
+    if (reached > prevFurthestRef.current) {
+      setViewStep((current) => {
+        const from = prevFurthestRef.current;
+        if (from === 5 && reached >= 6 && current === 5) {
+          return 5;
+        }
+        if (current === from) {
+          return reached;
+        }
+        return current;
+      });
+    }
+    prevFurthestRef.current = reached;
+  }, [project, regions, measurements, designs, estimate]);
 
   useEffect(() => {
     document.title = project ? `${project.name} · Exterior Planner` : "Project · Exterior Planner";
@@ -413,10 +494,212 @@ export default function ProjectPage() {
       const updated = await redesign(projectId, designId);
       setPreviewEngine(updated.preview_engine || "opencv");
       setDesigns((items) => items.map((item) => (item.id === updated.id ? updated : item)));
+      setViewStep(5);
+      setNotice(
+        "Preview is ready. Drag the slider below to compare before and after, then click Continue."
+      );
     } catch (err) {
       setPreviewError(errorMessage(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  const canGoBack = viewStep > 1;
+  const hasEstimate = Boolean(estimate) || Boolean(activeDesign?.has_estimate);
+  const canGoNext =
+    viewStep < 7 &&
+    (viewStep === 6
+      ? hasEstimate
+      : stepIsComplete(viewStep, project, regions, measurements, designs, estimate));
+
+  function handleContinue() {
+    if (viewStep === 7) {
+      navigate("/");
+      return;
+    }
+    const targetStep = Math.min(7, viewStep + 1);
+    if (viewStep === 6 && targetStep === 7 && !estimate && activeDesign?.has_estimate) {
+      getEstimate(projectId, activeDesign.id)
+        .then(setEstimate)
+        .catch((err) => setEstimateError(errorMessage(err)))
+        .finally(() => setViewStep(7));
+      return;
+    }
+    setViewStep(targetStep);
+  }
+
+  const continueLabel =
+    viewStep === 7
+      ? "Done — back to projects"
+      : viewStep === 6 && hasEstimate
+        ? "Review full project"
+        : "Continue";
+  const continueDisabled = viewStep === 7 ? false : !canGoNext;
+  const assignedRegions =
+    activeDesign?.assignments?.filter((a) => regions.some((r) => r.id === a.region_id && !r.opening))
+      .length || 0;
+  const paintableRegionCount = regions.filter((r) => !r.opening).length;
+
+  const continueHint =
+    viewStep === 2 && readyPaintableRegions(regions).length === 0
+      ? "Add and confirm a main wall (not only doors/windows)."
+      : viewStep === 4 && paintableRegionCount === 0
+      ? "Mark a wall or railing in step 2 first."
+      : viewStep === 4 && !designs.length
+        ? "Create a design, then pick materials in the dropdowns."
+        : viewStep === 4 && assignedRegions < paintableRegionCount
+          ? `Assign materials (${assignedRegions}/${paintableRegionCount} regions).`
+          : viewStep === 5 && !designs.some((d) => d.has_preview)
+            ? "Click Create preview, then continue."
+            : viewStep === 6 && !hasEstimate
+              ? "Run Calculate estimate above, then continue."
+              : viewStep < 7 && !canGoNext
+                ? "Finish this step before continuing."
+                : viewStep === 7
+                  ? "You finished the workflow. Save the PDF anytime above."
+                  : "";
+
+  function photoBlock() {
+    return (
+      <PhotoUploader
+        project={project}
+        imageUrl={imageUrl}
+        uploading={uploading}
+        progress={progress}
+        error={uploadError}
+        onFile={handleFile}
+      />
+    );
+  }
+
+  function regionsBlock() {
+    if (!project.has_image || !htmlImage) {
+      return (
+        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-stone-600">
+          Upload a photo in step 1 first.
+        </p>
+      );
+    }
+    return (
+      <RegionEditor
+        image={htmlImage}
+        width={project.image_width}
+        height={project.image_height}
+        regions={regions}
+        busy={saving}
+        error={regionError}
+        onCreate={handleCreateRegion}
+        onUpdate={handleUpdateRegion}
+        onDelete={handleDeleteRegion}
+      />
+    );
+  }
+
+  function scaleBlock() {
+    if (!regions.length) {
+      return (
+        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-stone-600">
+          Mark at least one region in step 2.
+        </p>
+      );
+    }
+    return (
+      <ScalePanel
+        image={htmlImage}
+        width={project.image_width}
+        height={project.image_height}
+        regions={regions}
+        measurements={measurements}
+        busy={saving}
+        error={scaleError}
+        onSaveReference={handleScale}
+        onSaveDoor={handleScale}
+        onManual={handleManual}
+      />
+    );
+  }
+
+  function materialsBlock() {
+    return (
+      <MaterialsPanel
+        materials={materials}
+        regions={regions}
+        designs={designs}
+        activeDesignId={activeDesign?.id || ""}
+        busy={saving}
+        error={materialError}
+        onCreateDesign={(designName) => handleCreateDesign(designName)}
+        onDuplicateDesign={(designId, designName) => handleCreateDesign(designName, designId)}
+        onSelectDesign={handleSelectDesign}
+        onAssign={handleAssign}
+        onUpdateMaterial={handleUpdateMaterial}
+        onGoToRegions={() => setViewStep(2)}
+      />
+    );
+  }
+
+  function previewBlock() {
+    return (
+      <PreviewPanel
+        design={activeDesign}
+        beforeUrl={imageUrl}
+        afterUrl={previewUrl}
+        busy={saving}
+        error={previewError}
+        previewEngine={previewEngine}
+        onPreview={handlePreview}
+      />
+    );
+  }
+
+  function estimateBlock() {
+    return (
+      <EstimatePanel
+        design={activeDesign}
+        estimate={estimate}
+        busy={saving}
+        error={estimateError}
+        onCalculate={handleCalculateEstimate}
+        onUpdateRates={handleUpdateEstimateRates}
+        onDownloadPdf={handleDownloadPdf}
+      />
+    );
+  }
+
+  function stepContent() {
+    if (viewStep === 7) {
+      return (
+        <div className="space-y-4">
+          <p className="panel-lead rounded-xl bg-stone-50 px-4 py-3">
+            Full project summary — scroll through every step. Use the step bar above to focus on one
+            step at a time.
+          </p>
+          {photoBlock()}
+          {regionsBlock()}
+          {scaleBlock()}
+          {materialsBlock()}
+          {previewBlock()}
+          {estimateBlock()}
+        </div>
+      );
+    }
+
+    switch (viewStep) {
+      case 1:
+        return photoBlock();
+      case 2:
+        return regionsBlock();
+      case 3:
+        return scaleBlock();
+      case 4:
+        return materialsBlock();
+      case 5:
+        return previewBlock();
+      case 6:
+        return estimateBlock();
+      default:
+        return null;
     }
   }
 
@@ -436,114 +719,64 @@ export default function ProjectPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 px-4 py-8">
-      <Link to="/" className="text-sm text-orange-800">
-        Back to projects
+    <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:py-8">
+      <Link to="/" className="link-back">
+        ← Back to projects
       </Link>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <label htmlFor="rename" className="text-sm font-medium">
+
+      <div className="panel flex flex-col gap-4 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="rename" className="text-sm font-semibold text-stone-800">
             Project name
           </label>
           <input
             id="rename"
-            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+            className="input-field mt-2"
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <button type="button" className="rounded-lg border border-stone-300 px-4 py-2" onClick={handleRename}>
-          Save name
-        </button>
-        <button type="button" className="rounded-lg border border-red-300 px-4 py-2 text-red-800" onClick={handleDeleteProject}>
-          Delete project
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" onClick={handleRename}>
+            Save name
+          </button>
+          <button type="button" className="btn-danger" onClick={handleDeleteProject}>
+            Delete project
+          </button>
+        </div>
       </div>
 
-      <StepBar current={currentStep(project, regions, measurements, designs, estimate)} />
+      <StepBar current={viewStep} maxReachable={maxReachable} onSelect={setViewStep} />
       <StatusMessage>{error}</StatusMessage>
       <StatusMessage tone="info">{notice}</StatusMessage>
 
-      <PhotoUploader
-        project={project}
-        imageUrl={imageUrl}
-        uploading={uploading}
-        progress={progress}
-        error={uploadError}
-        onFile={handleFile}
-      />
+      <div className="min-h-[280px] space-y-4">{stepContent()}</div>
 
-      {project.has_image && htmlImage ? (
-        <>
-          <RegionEditor
-            image={htmlImage}
-            width={project.image_width}
-            height={project.image_height}
-            regions={regions}
-            busy={saving}
-            error={regionError}
-            onCreate={handleCreateRegion}
-            onUpdate={handleUpdateRegion}
-            onDelete={handleDeleteRegion}
-          />
-          {regions.length > 0 && (
-            <ScalePanel
-              image={htmlImage}
-              width={project.image_width}
-              height={project.image_height}
-              regions={regions}
-              measurements={measurements}
-              busy={saving}
-              error={scaleError}
-              onSaveReference={handleScale}
-              onSaveDoor={handleScale}
-              onManual={handleManual}
-            />
-          )}
-          {regions.length > 0 && (
-            <MaterialsPanel
-              materials={materials}
-              regions={regions}
-              designs={designs}
-              activeDesignId={activeDesign?.id || ""}
-              busy={saving}
-              error={materialError}
-              onCreateDesign={(designName) => handleCreateDesign(designName)}
-              onDuplicateDesign={(designId, designName) => handleCreateDesign(designName, designId)}
-              onSelectDesign={handleSelectDesign}
-              onAssign={handleAssign}
-              onUpdateMaterial={handleUpdateMaterial}
-            />
-          )}
-          {regions.length > 0 && (
-            <PreviewPanel
-              design={activeDesign}
-              beforeUrl={imageUrl}
-              afterUrl={previewUrl}
-              busy={saving}
-              error={previewError}
-              previewEngine={previewEngine}
-              onPreview={handlePreview}
-            />
-          )}
-          {regions.length > 0 && (
-            <EstimatePanel
-              design={activeDesign}
-              estimate={estimate}
-              busy={saving}
-              error={estimateError}
-              onCalculate={handleCalculateEstimate}
-              onUpdateRates={handleUpdateEstimateRates}
-              onDownloadPdf={handleDownloadPdf}
-            />
-          )}
-        </>
-      ) : (
-        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-stone-600">
-          Upload a photo to start marking walls, windows, doors, and railings.
+      <div className="step-nav-bar sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          className="btn-secondary min-w-[6rem]"
+          disabled={!canGoBack}
+          onClick={() => setViewStep((step) => Math.max(1, step - 1))}
+        >
+          Back
+        </button>
+        <p className="text-center text-xs text-stone-600 sm:flex-1 sm:text-sm">
+          <span className="font-semibold text-stone-800">
+            Step {viewStep} of 7
+          </span>
+          {continueHint ? ` — ${continueHint}` : ""}
         </p>
-      )}
+        <button
+          type="button"
+          className="btn-primary min-w-[6rem] sm:min-w-[10rem]"
+          disabled={continueDisabled}
+          onClick={handleContinue}
+        >
+          {continueLabel}
+        </button>
+      </div>
     </main>
   );
 }

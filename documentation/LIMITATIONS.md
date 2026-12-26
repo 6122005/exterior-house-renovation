@@ -34,8 +34,26 @@ This app is an internship take-home demo. Treat measurements and costs as planni
 
 - Tested on recent Chrome and Edge. Very old browsers without `crypto.randomUUID` may need a polyfill.
 
+## Photo uploads (what we check vs what we do not)
+
+**Checked on the server** (see `backend/app/services/image_service.py`, thresholds in `config.py`):
+
+- JPG or PNG that truly decodes as an image
+- Minimum size (640×480), max 10 MB
+- Too dark, too bright, or too blurry (Laplacian variance)
+
+**Not checked:**
+
+- Whether the picture is actually a **residential building exterior** (no house/facade classifier)
+- Interiors, vehicles, people, or documents can pass if they meet the quality rules
+
+The product is **intended** for straight-on house exterior photos. Step 1 copy and error messages guide the user; unusable **files** get a clear rejection, but a **wrong subject** is caught only by human review unless you add optional AI classification later.
+
+For evaluators: this matches the take-home spec’s technical gates (format, size, blur, exposure). Stricter “must be a house” validation would need an extra model or API and is listed here as future work.
+
 ## Known gaps
 
 - No collaborative editing, revision history, or mobile-native apps.
 - No automatic region detection (all regions are hand-drawn).
+- No upload subject classification (exterior residential building).
 - Docker serves the UI and API together; local dev still uses two ports (5174 + 8001).

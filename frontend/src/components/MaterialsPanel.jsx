@@ -22,6 +22,7 @@ export default function MaterialsPanel({
   onSelectDesign,
   onAssign,
   onUpdateMaterial,
+  onGoToRegions,
 }) {
   const [category, setCategory] = useState("");
   const [designName, setDesignName] = useState("Design 1");
@@ -36,181 +37,305 @@ export default function MaterialsPanel({
   }, [active]);
 
   const editableRegions = regions.filter((region) => !region.opening);
+  const assignedCount = editableRegions.filter((region) => assignmentMap[region.id]).length;
+  const allAssigned = editableRegions.length > 0 && assignedCount === editableRegions.length;
 
   const visibleMaterials = category
     ? materials.filter((material) => material.category === category)
     : materials;
 
-  function changeCategory(next) {
-    setCategory(next);
-  }
-
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">4. Choose materials</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        These are demo rates in INR, not market quotations. Assign a material to each region.
-        You can keep more than one design and switch between them.
+    <section className="panel">
+      <h2 className="panel-title">4. Choose materials</h2>
+      <p className="panel-lead">
+        You do <strong>not</strong> pick materials by clicking the catalogue cards. Assign each
+        material from the <strong>dropdown next to a wall or railing</strong> you marked in step 2.
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {CATEGORIES.map((item) => (
-          <button
-            key={item.id || "all"}
-            type="button"
-            className={`rounded-full px-3 py-1 text-sm ${
-              category === item.id ? "bg-orange-800 text-white" : "bg-stone-100"
-            }`}
-            onClick={() => changeCategory(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <ol className="mt-4 list-decimal space-y-2 rounded-xl border border-orange-200/80 bg-orange-50/60 px-5 py-4 text-sm text-stone-800">
+        <li>Create or select a design (a saved material plan).</li>
+        <li>For each region below, choose a material from the dropdown.</li>
+        <li>When every wall / railing has a material, click <strong>Continue</strong>.</li>
+      </ol>
 
-      <ul className="mt-4 grid gap-3 md:grid-cols-2">
-        {visibleMaterials.map((material) => (
-          <li key={material.id} className="rounded-xl border border-stone-200 p-3">
-            <div className="flex gap-3">
-              <img
-                src={`/api/materials/${material.id}/swatch`}
-                alt=""
-                className="h-14 w-14 rounded-lg object-cover"
-              />
-              <div>
-                <p className="font-medium">{material.name}</p>
-                <p className="text-sm text-stone-600">{material.description}</p>
-                <p className="mt-1 text-sm">
-                  ₹{material.material_rate} / {material.unit === "tile" ? "sq ft" : material.unit} · labour ₹{material.labour_rate}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="mt-2 text-sm text-orange-800"
-              onClick={() => setEditingId(editingId === material.id ? "" : material.id)}
-            >
-              {editingId === material.id ? "Close rates" : "Edit demo rates"}
-            </button>
-            {editingId === material.id && (
-              <form
-                className="mt-2 grid grid-cols-2 gap-2 text-sm"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = event.target;
-                  onUpdateMaterial(material.id, {
-                    material_rate: Number(form.material_rate.value),
-                    labour_rate: Number(form.labour_rate.value),
-                    coverage: Number(form.coverage.value),
-                    wastage: Number(form.wastage.value),
-                    coats: Number(form.coats.value),
-                  });
-                }}
-              >
-                <label>
-                  Material rate
-                  <input name="material_rate" type="number" step="0.01" defaultValue={material.material_rate} className="mt-1 w-full rounded border px-2 py-1" />
-                </label>
-                <label>
-                  Labour rate
-                  <input name="labour_rate" type="number" step="0.01" defaultValue={material.labour_rate} className="mt-1 w-full rounded border px-2 py-1" />
-                </label>
-                <label>
-                  Coverage
-                  <input name="coverage" type="number" step="0.01" defaultValue={material.coverage} className="mt-1 w-full rounded border px-2 py-1" />
-                </label>
-                <label>
-                  Wastage
-                  <input name="wastage" type="number" step="0.01" defaultValue={material.wastage} className="mt-1 w-full rounded border px-2 py-1" />
-                </label>
-                <label>
-                  Coats
-                  <input name="coats" type="number" defaultValue={material.coats} className="mt-1 w-full rounded border px-2 py-1" />
-                </label>
-                <button type="submit" className="self-end rounded bg-orange-800 px-3 py-1 text-white">
-                  Save rates
-                </button>
-              </form>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-6 border-t border-stone-200 pt-4">
-        <h3 className="font-medium">Designs</h3>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-          <input
-            className="rounded-lg border border-stone-300 px-3 py-2"
-            value={designName}
-            onChange={(event) => setDesignName(event.target.value)}
-          />
-          <button
-            type="button"
-            className="rounded-lg bg-orange-800 px-4 py-2 text-white disabled:opacity-50"
-            disabled={busy}
-            onClick={() => onCreateDesign(designName)}
-          >
-            New design
-          </button>
-          {active && (
-            <button
-              type="button"
-              className="rounded-lg border border-stone-300 px-4 py-2"
-              disabled={busy}
-              onClick={() => onDuplicateDesign(active.id, `${active.name} copy`)}
-            >
-              Duplicate current design
+      {editableRegions.length === 0 ? (
+        <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-4 text-sm text-amber-950">
+          <p className="font-semibold">No surfaces to paint yet</p>
+          <p className="mt-1">
+            Windows and doors are openings — they are not painted. Go back to{" "}
+            <strong>Mark regions</strong> and add at least one{" "}
+            <strong>main wall, balcony, railing,</strong> or similar surface, then return here.
+          </p>
+          {onGoToRegions && (
+            <button type="button" className="btn-primary mt-3" onClick={onGoToRegions}>
+              Go to step 2 — Mark regions
             </button>
           )}
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {designs.map((design) => (
-            <button
-              key={design.id}
-              type="button"
-              className={`rounded-full px-3 py-1 text-sm ${
-                design.id === active?.id ? "bg-stone-900 text-white" : "bg-stone-100"
+      ) : (
+        <div className="mt-5 rounded-xl border-2 border-orange-300/70 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-semibold text-stone-900">Assign materials to your regions</h3>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                allAssigned ? "bg-green-100 text-green-900" : "bg-stone-100 text-stone-700"
               }`}
-              onClick={() => onSelectDesign(design.id)}
             >
-              {design.name}
+              {assignedCount} of {editableRegions.length} assigned
+            </span>
+          </div>
+
+          {!designs.length ? (
+            <p className="mt-3 text-sm text-stone-600">
+              Start by creating a design — it stores your material choices for this project.
+            </p>
+          ) : null}
+
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input
+              className="input-field sm:flex-1"
+              value={designName}
+              onChange={(event) => setDesignName(event.target.value)}
+              placeholder="Design name"
+            />
+            <button
+              type="button"
+              className="btn-primary shrink-0"
+              disabled={busy}
+              onClick={() => onCreateDesign(designName)}
+            >
+              {designs.length ? "New design" : "Create first design"}
+            </button>
+            {active && (
+              <button
+                type="button"
+                className="btn-secondary shrink-0"
+                disabled={busy}
+                onClick={() => onDuplicateDesign(active.id, `${active.name} copy`)}
+              >
+                Duplicate
+              </button>
+            )}
+          </div>
+
+          {designs.length > 0 && (
+            <DesignsAndAssignments
+              designs={designs}
+              active={active}
+              onSelectDesign={onSelectDesign}
+              editableRegions={editableRegions}
+              materials={materials}
+              assignmentMap={assignmentMap}
+              onAssign={onAssign}
+            />
+          )}
+
+          {active && !allAssigned && (
+            <p className="mt-4 text-sm text-stone-600">
+              Choose <strong>No material</strong> is not enough — pick paint, tiles, or another option
+              for each row to unlock <strong>Continue</strong>.
+            </p>
+          )}
+          {allAssigned && (
+            <p className="mt-4 text-sm font-medium text-green-800">
+              All regions assigned. Click Continue to build the preview.
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="mt-8">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+          Material catalogue (browse rates)
+        </h3>
+        <p className="mt-1 text-sm text-stone-600">
+          Demo INR rates only. Use the dropdowns above to assign; edit rates here if you want
+          different demo values.
+        </p>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {CATEGORIES.map((item) => (
+            <button
+              key={item.id || "all"}
+              type="button"
+              className={`rounded-full px-3 py-1 text-sm transition ${
+                category === item.id ? "bg-orange-800 text-white" : "bg-stone-100 hover:bg-stone-200"
+              }`}
+              onClick={() => setCategory(item.id)}
+            >
+              {item.label}
             </button>
           ))}
         </div>
 
-        {active ? (
-          <ul className="mt-4 space-y-2">
-            {editableRegions.map((region) => {
-              const choices = materials.filter((material) =>
-                material.allowed_region_types.includes(region.region_type)
-              );
-              return (
-                <li key={region.id} className="flex flex-col gap-1 sm:flex-row sm:items-center">
-                  <span className="sm:w-48">{region.label}</span>
-                  <select
-                    className="rounded-lg border border-stone-300 px-3 py-2"
-                    value={assignmentMap[region.id] || ""}
-                    onChange={(event) => onAssign(active.id, region.id, event.target.value)}
-                  >
-                    <option value="">No material</option>
-                    {choices.map((material) => (
-                      <option key={material.id} value={material.id}>
-                        {material.name}
-                      </option>
-                    ))}
-                  </select>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-stone-600">Create a design, then assign materials.</p>
-        )}
-        {editableRegions.length === 0 && (
-          <p className="mt-3 text-sm text-stone-600">Mark a wall or railing before choosing materials.</p>
-        )}
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">
+          {visibleMaterials.map((material) => (
+            <li key={material.id} className="rounded-xl border border-stone-200 bg-stone-50/50 p-3">
+              <div className="flex gap-3">
+                <img
+                  src={`/api/materials/${material.id}/swatch`}
+                  alt=""
+                  className="h-14 w-14 rounded-lg object-cover ring-1 ring-stone-200"
+                />
+                <div>
+                  <p className="font-medium">{material.name}</p>
+                  <p className="text-sm text-stone-600">{material.description}</p>
+                  <p className="mt-1 text-sm">
+                    ₹{material.material_rate} / {material.unit === "tile" ? "sq ft" : material.unit} · labour ₹
+                    {material.labour_rate}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="mt-2 text-sm font-medium text-orange-800 hover:underline"
+                onClick={() => setEditingId(editingId === material.id ? "" : material.id)}
+              >
+                {editingId === material.id ? "Close rates" : "Edit demo rates"}
+              </button>
+              {editingId === material.id && (
+                <form
+                  className="mt-2 grid grid-cols-2 gap-2 text-sm"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = event.target;
+                    onUpdateMaterial(material.id, {
+                      material_rate: Number(form.material_rate.value),
+                      labour_rate: Number(form.labour_rate.value),
+                      coverage: Number(form.coverage.value),
+                      wastage: Number(form.wastage.value),
+                      coats: Number(form.coats.value),
+                    });
+                  }}
+                >
+                  <label>
+                    Material rate
+                    <input
+                      name="material_rate"
+                      type="number"
+                      step="0.01"
+                      defaultValue={material.material_rate}
+                      className="input-field mt-1"
+                    />
+                  </label>
+                  <label>
+                    Labour rate
+                    <input
+                      name="labour_rate"
+                      type="number"
+                      step="0.01"
+                      defaultValue={material.labour_rate}
+                      className="input-field mt-1"
+                    />
+                  </label>
+                  <label>
+                    Coverage
+                    <input
+                      name="coverage"
+                      type="number"
+                      step="0.01"
+                      defaultValue={material.coverage}
+                      className="input-field mt-1"
+                    />
+                  </label>
+                  <label>
+                    Wastage
+                    <input
+                      name="wastage"
+                      type="number"
+                      step="0.01"
+                      defaultValue={material.wastage}
+                      className="input-field mt-1"
+                    />
+                  </label>
+                  <label>
+                    Coats
+                    <input
+                      name="coats"
+                      type="number"
+                      defaultValue={material.coats}
+                      className="input-field mt-1"
+                    />
+                  </label>
+                  <button type="submit" className="btn-primary self-end">
+                    Save rates
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
-      {error && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p>}
+
+      {error && <p className="alert-error mt-4">{error}</p>}
     </section>
+  );
+}
+
+function DesignsAndAssignments({
+  designs,
+  active,
+  onSelectDesign,
+  editableRegions,
+  materials,
+  assignmentMap,
+  onAssign,
+}) {
+  return (
+    <>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {designs.map((design) => (
+          <button
+            key={design.id}
+            type="button"
+            className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+              design.id === active?.id
+                ? "bg-stone-900 text-white shadow-sm"
+                : "bg-stone-100 text-stone-800 hover:bg-stone-200"
+            }`}
+            onClick={() => onSelectDesign(design.id)}
+          >
+            {design.name}
+          </button>
+        ))}
+      </div>
+
+      {active && (
+        <ul className="mt-4 divide-y divide-stone-100 rounded-xl border border-stone-200 bg-stone-50/80">
+          {editableRegions.map((region) => {
+            const choices = materials.filter((material) =>
+              material.allowed_region_types.includes(region.region_type)
+            );
+            const hasAssignment = Boolean(assignmentMap[region.id]);
+            return (
+              <li
+                key={region.id}
+                className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <span className="font-medium text-stone-900">{region.label}</span>
+                  <span className="ml-2 text-xs text-stone-500">({region.region_type.replace("_", " ")})</span>
+                </div>
+                <select
+                  className={`input-field max-w-md sm:w-72 ${
+                    hasAssignment ? "border-green-300 bg-green-50/50" : "border-orange-300"
+                  }`}
+                  value={assignmentMap[region.id] || ""}
+                  onChange={(event) => onAssign(active.id, region.id, event.target.value)}
+                  aria-label={`Material for ${region.label}`}
+                >
+                  <option value="">— choose material —</option>
+                  {choices.map((material) => (
+                    <option key={material.id} value={material.id}>
+                      {material.name}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }

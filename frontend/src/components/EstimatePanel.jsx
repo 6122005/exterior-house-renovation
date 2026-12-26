@@ -21,24 +21,24 @@ export default function EstimatePanel({
 
   if (!design) {
     return (
-      <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-        <h2 className="text-lg font-semibold">6. Cost estimate</h2>
-        <p className="mt-2 text-sm text-stone-600">Create a design and assign materials first.</p>
+      <section className="panel">
+        <h2 className="panel-title">6. Cost estimate</h2>
+        <p className="panel-lead">Create a design and assign materials first.</p>
       </section>
     );
   }
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">6. Cost estimate</h2>
-      <p className="mt-1 text-sm text-stone-600">
+    <section className="panel">
+      <h2 className="panel-title">6. Cost estimate</h2>
+      <p className="panel-lead">
         Quantities and costs use the saved measurements and the rates frozen on this design. Demo rates
         in INR, not market quotations.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded-lg bg-orange-800 px-4 py-2 text-white disabled:opacity-50"
+          className="btn-primary"
           disabled={busy || !design.assignments?.length}
           onClick={() => onCalculate(design.id)}
         >
@@ -47,7 +47,7 @@ export default function EstimatePanel({
         {estimate && (
           <button
             type="button"
-            className="rounded-lg border border-stone-300 px-4 py-2 disabled:opacity-50"
+            className="btn-secondary disabled:opacity-50"
             disabled={busy}
             onClick={() => onDownloadPdf(design.id)}
           >

@@ -62,8 +62,7 @@ export default function DashboardPage() {
     if (!health?.sample_project) return;
     const message =
       "The sample house is shared and resets whenever the server restarts. " +
-      "Your own projects stay saved under your browser id — you can come back after clicking " +
-      '"Back to my projects" on the dashboard footer.';
+      "Your own projects stay saved under your browser id — use “Back to my projects” to return.";
     if (!window.confirm(message)) return;
     useSampleClientId(health.sample_project.client_id);
     navigate(`/projects/${health.sample_project.project_id}`);
@@ -99,65 +98,58 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold">Your projects</h1>
-          <p className="mt-2 max-w-2xl text-stone-600">
-            Upload a house photo, mark regions, set a scale, try materials, preview the outside,
-            and download a cost report as PDF. Demo rates are in INR and are not market quotes.
+    <main className="mx-auto max-w-6xl px-4 py-8 md:py-10">
+      <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+        <div className="max-w-2xl">
+          <p className="text-sm font-semibold uppercase tracking-wide text-orange-800/90">Dashboard</p>
+          <h1 className="font-display mt-1 text-3xl font-semibold tracking-tight text-stone-900 md:text-4xl">
+            Your projects
+          </h1>
+          <p className="mt-3 text-base leading-relaxed text-stone-600">
+            Upload a house photo, mark regions, set scale, try materials, preview the exterior, and
+            download a PDF cost report. Demo rates are in INR — not market quotes.
           </p>
         </div>
-        <p className={`text-sm ${online ? "text-green-800" : "text-red-800"}`}>
-          {online === null
-            ? "Checking the server…"
-            : online
-              ? `Server connected · v${health?.version || "?"}`
-              : "Server is not running"}
-        </p>
+        <div className="shrink-0">
+          {online === null ? (
+            <span className="text-sm text-stone-500">Checking server…</span>
+          ) : online ? (
+            <span className="badge-online">Connected · v{health?.version || "?"}</span>
+          ) : (
+            <span className="badge-offline">Server offline</span>
+          )}
+        </div>
       </div>
 
       {online && health?.sample_project && (
-        <div className="mt-4 flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-4">
-          <button
-            type="button"
-            className="rounded-lg bg-stone-800 px-4 py-2 text-sm text-white hover:bg-stone-900"
-            onClick={handleOpenSample}
-          >
+        <div className="panel panel-accent mt-8 flex flex-wrap items-center gap-3">
+          <button type="button" className="btn-ghost-dark" onClick={handleOpenSample}>
             Open sample house
           </button>
-          <button
-            type="button"
-            className="rounded-lg border border-stone-300 px-4 py-2 text-sm"
-            onClick={handleBackToOwnProjects}
-          >
+          <button type="button" className="btn-secondary" onClick={handleBackToOwnProjects}>
             Back to my projects
           </button>
           <p className="text-sm text-stone-600 sm:w-full">
-            The sample is rebuilt on every server start so reviewers always see the same demo.
+            Sample project is rebuilt on every server start for demos and reviewers.
           </p>
         </div>
       )}
 
-      <form onSubmit={handleCreate} className="mt-6 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-        <label htmlFor="project-name" className="block text-sm font-medium">
+      <form onSubmit={handleCreate} className="panel mt-8">
+        <label htmlFor="project-name" className="text-sm font-semibold text-stone-800">
           New project
         </label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row">
           <input
             id="project-name"
-            className="w-full rounded-lg border border-stone-300 px-3 py-2"
+            className="input-field sm:flex-1"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Front of the house"
+            placeholder="e.g. Front facade renovation"
             maxLength={80}
             required
           />
-          <button
-            type="submit"
-            className="rounded-lg bg-orange-800 px-4 py-2 text-white hover:bg-orange-900 disabled:opacity-50"
-            disabled={saving || !online}
-          >
+          <button type="submit" className="btn-primary shrink-0 sm:px-8" disabled={saving || !online}>
             {saving ? "Creating…" : "Create project"}
           </button>
         </div>
@@ -168,55 +160,53 @@ export default function DashboardPage() {
       </div>
 
       {loading ? (
-        <p className="mt-6 text-stone-600">Loading projects…</p>
+        <div className="mt-10 flex justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-stone-200 border-t-orange-600" />
+        </div>
       ) : projects.length === 0 && online ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
-          <p className="text-lg font-medium">No projects yet</p>
+        <div className="panel mt-8 border-dashed border-stone-300 bg-stone-50/50 py-14 text-center">
+          <p className="font-display text-xl font-semibold text-stone-800">No projects yet</p>
           <p className="mt-2 text-stone-600">
-            Create a project or open the sample house to see the full workflow.
+            Create a project above or open the sample house to explore the full flow.
           </p>
         </div>
       ) : (
-        <ul className="mt-6 grid gap-4 md:grid-cols-2">
+        <ul className="mt-8 grid gap-4 md:grid-cols-2">
           {projects.map((project) => (
-            <li key={project.id} className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+            <li
+              key={project.id}
+              className="panel transition hover:shadow-md hover:shadow-stone-900/10"
+            >
               {renamingId === project.id ? (
                 <div className="flex gap-2">
                   <input
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2"
+                    className="input-field"
                     value={renameValue}
                     onChange={(event) => setRenameValue(event.target.value)}
                     maxLength={80}
                   />
-                  <button
-                    type="button"
-                    className="rounded-lg bg-orange-800 px-3 py-2 text-white"
-                    onClick={() => handleRename(project.id)}
-                  >
+                  <button type="button" className="btn-primary shrink-0" onClick={() => handleRename(project.id)}>
                     Save
                   </button>
                 </div>
               ) : (
-                <h2 className="text-lg font-semibold">{project.name}</h2>
+                <h2 className="font-display text-lg font-semibold text-stone-900">{project.name}</h2>
               )}
               <p className="mt-2 text-sm text-stone-600">
                 {project.has_image
-                  ? `Photo ready · ${project.image_width} × ${project.image_height}`
-                  : "No photo yet"}
+                  ? `Photo · ${project.image_width} × ${project.image_height}`
+                  : "No photo yet — start with upload"}
               </p>
-              <p className="mt-1 text-sm text-stone-500">
+              <p className="mt-1 text-xs text-stone-500">
                 Updated {new Date(project.updated_at).toLocaleString()}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link
-                  to={`/projects/${project.id}`}
-                  className="rounded-lg bg-orange-800 px-3 py-2 text-sm text-white"
-                >
+                <Link to={`/projects/${project.id}`} className="btn-primary">
                   Open
                 </Link>
                 <button
                   type="button"
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  className="btn-secondary"
                   onClick={() => {
                     setRenamingId(project.id);
                     setRenameValue(project.name);
@@ -224,11 +214,7 @@ export default function DashboardPage() {
                 >
                   Rename
                 </button>
-                <button
-                  type="button"
-                  className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-800"
-                  onClick={() => handleDelete(project)}
-                >
+                <button type="button" className="btn-danger" onClick={() => handleDelete(project)}>
                   Delete
                 </button>
               </div>

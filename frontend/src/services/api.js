@@ -1,8 +1,10 @@
 import axios from "axios";
 import { getClientId } from "./clientId";
 
+const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 export const api = axios.create({
-  baseURL: "",
+  baseURL: apiBase,
   timeout: 60000,
 });
 

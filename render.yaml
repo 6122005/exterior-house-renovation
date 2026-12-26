@@ -1,0 +1,18 @@
+# Render: backend API only. Pair with Vercel frontend (set VITE_API_URL to this service URL).
+services:
+  - type: web
+    name: exterior-planner-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: PYTHONPATH=. python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.0"
+      - key: DATA_DIR
+        value: /opt/render/project/src/backend/data
+      - key: SEED_SAMPLE_PROJECT
+        value: "true"
+      - key: CORS_ALLOW_ORIGIN_REGEX
+        value: https://.*
