@@ -1,45 +1,37 @@
-# Demo video script (5–8 minutes)
+# Demo video script (5–8 minutes, English)
 
 ## Part A — User flow (on screen)
 
-1. **Intro (15 s)**  
-   “This is Exterior Planner: one photo in, marked regions, materials, preview, and a PDF cost report out.”
+1. **Intro**  
+   “Exterior Planner: upload one house photo, mark regions, set scale, pick materials, preview the outside, and download a PDF cost report.”
 
-2. **Dashboard (30 s)**  
-   Show version on health line. Click **Open sample house** (or create a new project and upload `sample_data/facade.jpg`).
+2. **Upload**  
+   Use `sample_data/facade.jpg` or your own exterior photo.
 
-3. **Regions (45 s)**  
-   Point at wall, windows, door. Mention openings subtract from wall area. Zoom on mobile width if possible.
+3. **Mark regions**  
+   Main wall first (confirmed), then windows and doors as openings. Mention **net area** (wall minus openings).
 
-4. **Scale (30 s)**  
-   Show reference line across the facade width (40 ft demo on sample). Read the perspective warning.
+4. **Scale**  
+   Reference line with a real length in feet, or 3 ft door width.
 
-5. **Materials (40 s)**  
-   Pick exterior paint; note demo INR rates. Create a second design with stone cladding; switch between designs.
+5. **Materials**  
+   Create a design; assign paint/material **per region** from the dropdowns (not by clicking catalogue cards alone).
 
-6. **Preview (35 s)**  
-   Create preview; drag before/after slider. Say “Conceptual preview — not for permits.” Mention AI only if you configured a key.
+6. **Preview**  
+   Before/after slider. Say it is a **conceptual** preview, not a permit drawing.
 
-7. **Estimate (40 s)**  
-   Calculate; show line items and category totals. Edit labour rate; totals refresh.
+7. **Estimate & PDF**  
+   Calculate estimate; show ₹ totals; download PDF and confirm numbers match the UI.
 
-8. **PDF (25 s)**  
-   Download PDF; flip to cost page; grand total matches the UI.
+## Part B — Code walkthrough (optional voice-over)
 
-9. **Limitations (20 s)**  
-   Single photo, not real auth, ephemeral storage on free hosts, demo rates.
+1. `backend/app/services/mask_service.py` — openings and overlap rules  
+2. `measurement_service.py` — scale × pixels → sq ft  
+3. `estimation_service.py` — `Decimal` formulas  
+4. `preview_service.py` — OpenCV overlay  
+5. `frontend/src/pages/ProjectPage.jsx` — step workflow  
+6. Deploy: **Vercel** (UI) + **Render** (API) — see `DEPLOY_VERCEL_RENDER.md`
 
-## Part B — Code walkthrough (voice over slides or IDE)
+## Closing line
 
-1. **`backend/app/services/mask_service.py`** — openings and overlap rules.  
-2. **`measurement_service.py`** — scale × pixels → sq ft / running ft.  
-3. **`estimation_service.py`** — `Decimal` formulas from the spec.  
-4. **`preview_service.py`** — OpenCV masks + luminance blend.  
-5. **`routes/designs.py`** — assignments snapshot rates; estimate + report endpoints.  
-6. **`frontend/src/pages/ProjectPage.jsx`** — step bar orchestrates the flow.  
-7. **`Dockerfile`** — Node build → Python image → uvicorn serves API + static UI.
-
-## Closing
-
-- Repo path, how to run tests, and where `LIMITATIONS.md` lives.  
-- “Phase 4 adds Docker, docs, and optional AI hook; measurements always use masks, never AI.”
+“Measurements come from hand-drawn masks on one photo; costs use demo INR rates for the assignment, not live market prices.”
