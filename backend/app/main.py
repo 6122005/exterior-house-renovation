@@ -1,4 +1,6 @@
+import asyncio
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -7,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
-from app.database import make_session_factory
+from app.database import make_session_factory, run_sample_seed_if_enabled
 from app.errors import AppError
 from app.routes import designs, health, images, materials, projects, regions, scale
 
@@ -17,6 +19,16 @@ logger = logging.getLogger(__name__)
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Seed demo project after the server is up so PaaS health checks pass (Render, etc.).
+        factory = app.state.session_factory
+        app_settings = app.state.settings
+        if app_settings.seed_sample_project:
+            asyncio.create_task(asyncio.to_thread(run_sample_seed_if_enabled, app_settings, factory))
+        yield
+
     app = FastAPI(
         title="Exterior Planner",
         description=(
@@ -24,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "The X-Client-Id header separates browsers. It is not real authentication."
         ),
         version=APP_VERSION,
+        lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.version = APP_VERSION

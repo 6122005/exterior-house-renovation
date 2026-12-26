@@ -25,7 +25,7 @@ Push this repo to GitHub (private or public).
    | Field | Value |
    |--------|--------|
    | **Root directory** | `backend` |
-   | **Runtime** | Python 3 |
+   | **Runtime** | Python 3 (pinned via `backend/.python-version` → **3.12.8**; avoids Render’s default 3.14) |
    | **Build command** | `pip install -r requirements.txt` |
    | **Start command** | `PYTHONPATH=. python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
    | **Health check path** | `/api/health` |

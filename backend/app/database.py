@@ -68,10 +68,19 @@ def make_session_factory(settings: Settings):
         from app.services.material_service import seed_materials
 
         seed_materials(db, settings)
-        if settings.seed_sample_project:
-            from app.services.sample_project_service import recreate_sample_project
-
-            recreate_sample_project(db, settings)
     finally:
         db.close()
     return factory
+
+
+def run_sample_seed_if_enabled(settings: Settings, factory) -> None:
+    """Rebuild demo project (OpenCV preview). Can take tens of seconds on small hosts."""
+    if not settings.seed_sample_project:
+        return
+    from app.services.sample_project_service import recreate_sample_project
+
+    db = factory()
+    try:
+        recreate_sample_project(db, settings)
+    finally:
+        db.close()
