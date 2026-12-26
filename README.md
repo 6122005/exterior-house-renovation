@@ -160,6 +160,15 @@ cd backend
 .\.venv\Scripts\python -m pytest -q
 ```
 
+## Demo video
+
+Screen recording for reviewers: [`documentation/Demo_to_show.mp4`](documentation/Demo_to_show.mp4) (also in the GitHub repo).
+
+After push, public links you can paste in a submission form:
+
+- **Repository:** https://github.com/6122005/exterior-house-renovation  
+- **Video (play in browser):** https://github.com/6122005/exterior-house-renovation/blob/master/documentation/Demo_to_show.mp4
+
 ## Screenshots
 
 _Add screenshots of the dashboard, region editor, preview slider, estimate table, and PDF for your submission._
