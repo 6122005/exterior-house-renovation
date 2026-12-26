@@ -5,7 +5,7 @@ import logging
 from io import BytesIO
 from pathlib import Path
 
-import httpx
+import httpx2 as httpx
 from PIL import Image
 
 from app.config import Settings
