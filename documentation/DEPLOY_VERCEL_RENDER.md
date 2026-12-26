@@ -2,6 +2,17 @@
 
 Split deploy: **React on Vercel**, **FastAPI on Render**.
 
+## Environment files (no secrets in git)
+
+| Where | File | Required? |
+|--------|------|-----------|
+| Your PC (optional) | Copy root `.env.example` → `.env` | **No** — defaults work for dev |
+| Your PC (optional) | `frontend/.env.example` → `frontend/.env.local` | **No** — only if testing against a remote API |
+| **Render** | Dashboard → Environment variables | **CORS** recommended; rest has defaults |
+| **Vercel** | Dashboard → **`VITE_API_URL`** | **Yes** (your Render API URL) |
+
+Never commit `.env` or API keys. Root `.env` is gitignored.
+
 ## 1. GitHub
 
 Push this repo to GitHub (private or public).

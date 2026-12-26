@@ -87,7 +87,7 @@ Open http://localhost:5174 (Vite proxies `/api` to 8001).
 
 Sample photo: `sample_data/facade.jpg` — regenerate with `backend\.venv\Scripts\python sample_data\make_sample.py`.
 
-Copy [`.env.example`](.env.example) to `.env` to override `DATA_DIR`, AI preview, or CORS.
+**Env:** A `.env` file is **optional** for local dev (see [`.env.example`](.env.example)). Production uses **Render** + **Vercel** env settings in their dashboards ([`documentation/DEPLOY_VERCEL_RENDER.md`](documentation/DEPLOY_VERCEL_RENDER.md)).
 
 ## Deploy (GitHub → Render → Vercel)
 
