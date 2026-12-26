@@ -3,6 +3,12 @@ import { getClientId } from "./clientId";
 
 const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
+/** Browser `<img src>` and similar — must hit the API host when UI is on Vercel. */
+export function apiAssetUrl(path) {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return apiBase ? `${apiBase}${normalized}` : normalized;
+}
+
 export const api = axios.create({
   baseURL: apiBase,
   timeout: 60000,

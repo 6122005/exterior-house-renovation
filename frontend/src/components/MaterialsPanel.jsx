@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { apiAssetUrl } from "../services/api";
 
 const CATEGORIES = [
   { id: "", label: "All" },
@@ -173,7 +174,7 @@ export default function MaterialsPanel({
             <li key={material.id} className="rounded-xl border border-stone-200 bg-stone-50/50 p-3">
               <div className="flex gap-3">
                 <img
-                  src={`/api/materials/${material.id}/swatch`}
+                  src={apiAssetUrl(`/api/materials/${material.id}/swatch`)}
                   alt=""
                   className="h-14 w-14 rounded-lg object-cover ring-1 ring-stone-200"
                 />
