@@ -1,6 +1,6 @@
 # Deploy: Vercel (UI) + Render (API)
 
-Split deploy keeps the free tiers usable: **React on Vercel**, **FastAPI on Render**.
+Split deploy: **React on Vercel**, **FastAPI on Render**.
 
 ## 1. GitHub
 
@@ -8,11 +8,28 @@ Push this repo to GitHub (private or public).
 
 ## 2. Render (backend)
 
-1. [Render Dashboard](https://dashboard.render.com/) → **New** → **Blueprint** → connect the repo (uses root `render.yaml`).
-   - Or **New Web Service** → Python, **Root directory** `backend`, **Build** `pip install -r requirements.txt`, **Start** `PYTHONPATH=. python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-2. Note the URL, e.g. `https://exterior-planner-api.onrender.com`.
-3. **Health check:** `/api/health`.
-4. **Storage:** Free tier disk is ephemeral — uploads reset on redeploy unless you add a paid persistent disk on Render.
+1. [Render Dashboard](https://dashboard.render.com/) → **New** → **Web Service** → connect the GitHub repo.
+2. Settings:
+
+   | Field | Value |
+   |--------|--------|
+   | **Root directory** | `backend` |
+   | **Runtime** | Python 3 |
+   | **Build command** | `pip install -r requirements.txt` |
+   | **Start command** | `PYTHONPATH=. python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+   | **Health check path** | `/api/health` |
+
+3. **Environment variables** (optional but recommended):
+
+   | Key | Value |
+   |-----|--------|
+   | `DATA_DIR` | `/opt/render/project/src/backend/data` (default is fine) |
+   | `SEED_SAMPLE_PROJECT` | `true` |
+   | `CORS_ALLOW_ORIGIN_REGEX` | `https://.*` (allows your Vercel `.vercel.app` URL) |
+
+4. Deploy and copy the service URL, e.g. `https://exterior-planner-api.onrender.com`.
+
+**Storage:** Free tier disk is ephemeral — uploads may reset on redeploy unless you add a paid persistent disk.
 
 ## 3. Vercel (frontend)
 
@@ -23,11 +40,11 @@ Push this repo to GitHub (private or public).
 
    | Name | Value |
    |------|--------|
-   | `VITE_API_URL` | `https://YOUR-RENDER-SERVICE.onrender.com` (no trailing slash) |
+   | `VITE_API_URL` | Your Render URL (no trailing slash) |
 
-5. Deploy. Open the `.vercel.app` URL.
+5. Deploy and open the `.vercel.app` URL.
 
 ## 4. Verify
 
-- Dashboard loads; **Open sample house** works (shared demo resets when Render restarts).
-- Create a project and upload a photo (may be lost after Render redeploy on free tier).
+- Dashboard loads; **Open sample house** works (sample resets when Render restarts).
+- Create a project and upload a photo (your uploads may be lost after Render redeploy on free tier).

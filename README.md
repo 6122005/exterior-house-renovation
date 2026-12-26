@@ -92,7 +92,7 @@ Copy [`.env.example`](.env.example) to `.env` to override `DATA_DIR`, AI preview
 ## Deploy (GitHub → Render → Vercel)
 
 1. Push this repo to **GitHub**.
-2. **Render:** deploy the API with root `render.yaml` (Python service in `backend/`). Note the URL, e.g. `https://your-api.onrender.com`.
+2. **Render:** **New Web Service**, root directory `backend`, install deps and run uvicorn (see deploy doc). Note the API URL, e.g. `https://your-api.onrender.com`.
 3. **Vercel:** import the repo, set **Root Directory** to `frontend`, add env **`VITE_API_URL`** = your Render URL (no trailing slash).
 
 Full checklist: [`documentation/DEPLOY_VERCEL_RENDER.md`](documentation/DEPLOY_VERCEL_RENDER.md).
