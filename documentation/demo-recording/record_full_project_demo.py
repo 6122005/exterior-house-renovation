@@ -27,16 +27,21 @@ def pause(page, seconds: float = 1.2) -> None:
     page.wait_for_timeout(int(seconds * 1000))
 
 
-def click_step(page, label: str) -> None:
-    page.get_by_role("button", name=label).click()
+def go_step(page, step_id: int) -> None:
+    nav = page.locator('nav[aria-label="Project steps"]')
+    nav.locator("button").nth(step_id - 1).click()
     pause(page, 0.8)
 
 
 def continue_if_enabled(page) -> None:
-    btn = page.get_by_role("button", name="Continue")
-    if not btn.is_disabled():
-        btn.click()
-        pause(page, 1.0)
+    btn = page.get_by_role("button", name="Continue").first
+    try:
+        btn.wait_for(state="visible", timeout=5_000)
+        if btn.is_enabled():
+            btn.click()
+            pause(page, 1.0)
+    except Exception:
+        pass
 
 
 def main() -> None:
@@ -68,24 +73,21 @@ def main() -> None:
         pause(page, 1.5)
 
         # Step 2 — regions (pre-marked sample)
-        click_step(page, "2 Mark regions")
+        go_step(page, 2)
         pause(page, 2.5)
 
-        # Step 3 — scale
-        click_step(page, "3 Scale")
+        go_step(page, 3)
         pause(page, 2.0)
         page.evaluate("window.scrollTo(0, 0)")
         pause(page, 1.0)
 
         continue_if_enabled(page)
 
-        # Step 4 — materials
-        click_step(page, "4 Materials")
+        go_step(page, 4)
         pause(page, 2.5)
         continue_if_enabled(page)
 
-        # Step 5 — preview + slider
-        click_step(page, "5 Preview")
+        go_step(page, 5)
         pause(page, 1.0)
         slider = page.locator('input[type="range"]').first
         if slider.count():
@@ -99,15 +101,16 @@ def main() -> None:
         continue_if_enabled(page)
 
         # Step 6 — estimate
-        click_step(page, "6 Estimate")
+        go_step(page, 6)
         pause(page, 2.0)
-        page.get_by_role("button", name="Calculate estimate").first.click()
-        page.wait_for_selector("text=₹", timeout=60_000)
+        calc = page.get_by_role("button", name="Calculate estimate")
+        if calc.count() and not calc.first.is_disabled():
+            calc.first.click()
+            page.wait_for_selector("text=₹", timeout=60_000)
         pause(page, 2.5)
         continue_if_enabled(page)
 
-        # Step 7 — review
-        click_step(page, "7 Review")
+        go_step(page, 7)
         pause(page, 2.0)
         page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
         pause(page, 2.0)
