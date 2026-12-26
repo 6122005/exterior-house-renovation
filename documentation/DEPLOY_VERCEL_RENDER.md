@@ -12,7 +12,7 @@ Push this repo to GitHub (private or public).
    - Or **New Web Service** → Python, **Root directory** `backend`, **Build** `pip install -r requirements.txt`, **Start** `PYTHONPATH=. python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 2. Note the URL, e.g. `https://exterior-planner-api.onrender.com`.
 3. **Health check:** `/api/health`.
-4. **Storage:** Free tier disk is ephemeral — uploads reset on redeploy. Mount a disk (paid) or use Docker on Render with a volume (see main `README.md`).
+4. **Storage:** Free tier disk is ephemeral — uploads reset on redeploy unless you add a paid persistent disk on Render.
 
 ## 3. Vercel (frontend)
 
@@ -31,7 +31,3 @@ Push this repo to GitHub (private or public).
 
 - Dashboard loads; **Open sample house** works (shared demo resets when Render restarts).
 - Create a project and upload a photo (may be lost after Render redeploy on free tier).
-
-## Alternative: one URL (Docker on Render only)
-
-Use the repo `Dockerfile`, expose port 8080, mount `/data` — UI and API on one origin. Skip Vercel.

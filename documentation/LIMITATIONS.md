@@ -15,7 +15,7 @@ This app is an internship take-home demo. Treat measurements and costs as planni
 
 ## Storage and deployment
 
-- **SQLite + local folders** hold projects. Free PaaS disks are often **ephemeral**: uploads can disappear on redeploy unless you mount persistent storage (`DATA_DIR` volume in Docker).
+- **SQLite + local folders** hold projects. Free PaaS disks are often **ephemeral**: uploads can disappear on redeploy unless you mount persistent storage on Render (paid disk for `DATA_DIR`).
 - The **sample project** is deleted and rebuilt on every server start. Do not use it for real work.
 - Back up `DATA_DIR` if you self-host.
 
@@ -56,4 +56,4 @@ For evaluators: this matches the take-home spec’s technical gates (format, siz
 - No collaborative editing, revision history, or mobile-native apps.
 - No automatic region detection (all regions are hand-drawn).
 - No upload subject classification (exterior residential building).
-- Docker serves the UI and API together; local dev still uses two ports (5174 + 8001).
+- Production uses **Vercel (UI) + Render (API)**; local dev uses two ports (5174 + 8001) with Vite proxying `/api`.

@@ -42,16 +42,6 @@ npm install
 npm run build
 ```
 
-## Docker smoke test
-
-```powershell
-cd exterior-house-renovation
-docker build -t exterior-planner .
-docker run --rm -p 8080:8080 -v exterior-data:/data exterior-planner
-```
-
-Open http://localhost:8080 — UI and `/api/health` should respond from one origin.
-
 ## CI suggestion
 
-Run `pytest -q` and `npm run build` on every push. Optionally add `docker build` on main.
+Run `pytest -q` and `npm run build` on every push.

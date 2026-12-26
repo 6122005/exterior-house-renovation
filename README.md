@@ -27,7 +27,7 @@ Full product spec: [`documentation/SPEC.md`](documentation/SPEC.md).
 | Images | Pillow, OpenCV (headless), NumPy |
 | PDF | ReportLab |
 | Tests | pytest |
-| Deploy | Single Docker image (API + static UI) |
+| Deploy | Vercel (frontend) + Render (API) — see `documentation/DEPLOY_VERCEL_RENDER.md` |
 
 ## Architecture
 
@@ -89,33 +89,15 @@ Sample photo: `sample_data/facade.jpg` — regenerate with `backend\.venv\Script
 
 Copy [`.env.example`](.env.example) to `.env` to override `DATA_DIR`, AI preview, or CORS.
 
-## Docker (production-style)
+## Deploy (GitHub → Render → Vercel)
 
-```powershell
-docker build -t exterior-planner .
-docker run --rm -p 8080:8080 -v exterior-planner-data:/data exterior-planner
-```
+1. Push this repo to **GitHub**.
+2. **Render:** deploy the API with root `render.yaml` (Python service in `backend/`). Note the URL, e.g. `https://your-api.onrender.com`.
+3. **Vercel:** import the repo, set **Root Directory** to `frontend`, add env **`VITE_API_URL`** = your Render URL (no trailing slash).
 
-Open http://localhost:8080 — one origin for UI and API.
+Full checklist: [`documentation/DEPLOY_VERCEL_RENDER.md`](documentation/DEPLOY_VERCEL_RENDER.md).
 
-**Storage warning:** Mount a volume at `/data` (`DATA_DIR`). Free cloud disks are often wiped on redeploy; see [`documentation/LIMITATIONS.md`](documentation/LIMITATIONS.md).
-
-## Deploy to a public URL
-
-**Vercel (frontend) + Render (API):** step-by-step [`documentation/DEPLOY_VERCEL_RENDER.md`](documentation/DEPLOY_VERCEL_RENDER.md).
-
-**Single Docker container (one URL):**
-
-1. Push the repo to GitHub (or GitLab).
-2. Create a **Web Service** from the `Dockerfile`.
-3. Add a **persistent disk** mounted at `/data` (paid on Render) *or* accept that uploads reset on redeploy and document it in your README submission.
-4. Set port **8080** (or `PORT` if the host injects it — adjust `CMD` if required).
-5. Optional env: `AI_PREVIEW_URL`, `SEED_SAMPLE_PROJECT=true`.
-6. Health check path: `/api/health`.
-
-Similar flow on Railway (volume for `/data`) or Fly.io (`fly volumes create` + mount).
-
-This repo does not include a live URL by default — you deploy from the steps above.
+**Storage:** On Render’s free tier, `DATA_DIR` may reset on redeploy; the **sample house** is recreated on each API start. See [`documentation/LIMITATIONS.md`](documentation/LIMITATIONS.md).
 
 ## API (summary)
 

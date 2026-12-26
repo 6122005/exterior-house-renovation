@@ -9,8 +9,6 @@ backend/data/
 node_modules/
 frontend/dist/
 frontend/node_modules/
-documentation/demo-recording/page@*.webm
-documentation/demo-recording/debug-*
 .DS_Store
 *.log
 .idea/
